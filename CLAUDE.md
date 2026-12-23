@@ -52,6 +52,7 @@ Needs `OPENAI_API_KEY` in `.env` (local) or in Streamlit's secrets (live); see `
 | `app/codes.py` | The 301 menu codes as clear cards, lists and "it beeped" steps. No AI |
 | `app/cook.py` | Cuts an answer into screens, one step at a time, and says what to wait for: next, a beep or End. No AI |
 | `app/share.py`, `app/diary.py` | An answer as a WhatsApp message; wake-up and sleep messages for Noel through ntfy |
+| `app/news.py` | What is new in the app, from `data/news.json`, for the box and the menu |
 | `app/facts.py` | Loads the facts and ready answers, and cuts a ready answer into parts |
 | `app/manual_text.py` | Reads LG's PDF. LG prints codes in a font whose letters are stored differently ("CH2" as "CHz"); this undoes it |
 | `app/read_aloud.py` | Reads answers aloud with the phone's own voice: free, no OpenAI |
@@ -134,6 +135,8 @@ Reciprocal Rank Fusion. Only new or changed passages are embedded again. If that
   the page where it should be: at the top when it opens, at the question when an answer arrives. Any touch ends it.
 - The language is kept in the address (`?language=മലയാളം`), so a home-screen shortcut opens in the language it was saved in.
 - "What are you cooking?" and the PIN are forms, so Enter works on a phone.
+- "New in this app" (`show_news()` in `effects_v3.py`) opens once on each phone, on the first page only, for 30 days after an update. The browser
+  remembers it (`localStorage`, `microwave-news`), because the server can't tell phones apart. An iPhone may forget it after about a week without a visit.
 - Errors are put into plain words (`problem_text()`), with a stored answer below them.
 - The scripts are added with `st.components.v1.html`, which Streamlit is removing. `requirements.txt` pins a version that still has it (1.59.1), so
   replace those calls (with `st.iframe`) before moving to a newer Streamlit.
@@ -145,6 +148,9 @@ Reciprocal Rank Fusion. Only new or changed passages are embedded again. If that
 - **A fact:** `data/knowledge.json`. Each has its source, link and `kind`, from LG's manual down to "our best guess". The app shows them.
 - **A code:** correct `tools/code_notes.json`, run `tools/build_codes.py` (needs the PDFs) and `tests/check_codes.py`.
 - **Words on the screen:** `app/screen_text.py`, both languages by hand.
+- **News:** with every update that its readers would notice, add an entry at the top of `data/news.json`: the day it goes live, and 1 to 4 short lines in both
+  languages. One entry a day. Show the lines to Noel before the push. No entry for repairs. Everyone who opens the app sees it, so nothing private and no requests
+  to the family.
 
 Rules that must hold:
 
@@ -226,9 +232,10 @@ with a link to the shutdown dates.
 `data/*.pdf` (LG's manuals) are gitignored and exist only on the developer's computer. Everything made from them is committed: `codes.json`,
 `faiss_index.bin`, `chunks.pkl`. The live app never needs the PDFs. If the index must be rebuilt from nothing, do it on a computer that has them.
 
-## Where things stand (23 December 2026)
+## Where things stand (24 December 2026)
 
-Step-by-step cooking, photos, WhatsApp, the second reading, the daily limit, the weekly check and the wall cards are built and tested on the computer.
+Step-by-step cooking, photos, WhatsApp, the second reading, the daily limit, the weekly check and the wall cards are published.
+The news box was published on 24 December 2026. The weekly check fails until its repository has its own OpenAI key.
 Still open:
 
 - **Not tried on a real phone** (try both Android and iPhone): voice questions, spoken Malayalam, reading aloud, photos, WhatsApp, and

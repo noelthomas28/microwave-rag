@@ -8,6 +8,7 @@ from openai import APIConnectionError, AuthenticationError, RateLimitError
 import codes
 import diary
 import facts
+import news
 import steps_v3 as steps
 from rag_engine import (
     DailyLimit,
@@ -25,7 +26,7 @@ from read_aloud import read_aloud_button
 from screen_text import TEXT
 from share import whatsapp_link
 from theme_v3 import inject_theme_v2
-from effects_v3 import inject_cursor_effects, inject_scroll_reveal
+from effects_v3 import inject_cursor_effects, inject_scroll_reveal, show_news
 
 st.set_page_config(
     page_title="Ask Your Microwave",
@@ -161,6 +162,9 @@ with st.sidebar:
     st.button(say("new"), width="stretch", type="primary", on_click=start_again)
 
     st.toggle(say("read_aloud"), value=True, key="read_aloud")
+
+    with st.expander(say("news_menu")):
+        st.markdown(news.everything(language))
 
     with st.expander(say("home_title")):
         st.markdown("\n\n".join(say(name) for name in ("home_iphone", "home_android", "home_after")))
@@ -340,6 +344,8 @@ with st.expander(say("codes_title")):
 # Welcome / editorial sections when chat is empty
 # -----------------------------
 if not st.session_state.messages:
+    if not steps.current():      # a recipe that waits comes first
+        show_news(say("news_title"), say("news_ok"), news.recent(language), _is_dark)
 
     st.markdown(f'<div class="section-kicker">{say("help_title")}</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="section-title">{say("help_big")}</div>', unsafe_allow_html=True)

@@ -13,6 +13,8 @@ reach into window.parent.document from inside components.html's sandboxed
 iframe, the same DOM-reach-through technique the existing scroll JS uses.
 """
 
+import json
+
 import streamlit.components.v1 as components
 
 # -----------------------------------------------------------------------
@@ -217,6 +219,74 @@ _SCROLL_REVEAL_JS = """
 })();
 </script>
 """
+
+
+# -----------------------------------------------------------------------
+# "New in this app": once on each phone
+# -----------------------------------------------------------------------
+# The browser remembers the date of the newest news that was closed with OK, because the server can't tell one phone from
+# another. If it can't remember anything, no box appears: otherwise it would come back at every visit. The button is an ordinary
+# form button, so it closes the box even if Streamlit has removed this script in the meantime.
+_NEWS_JS = """
+<script>
+(function () {
+    const page = window.parent, doc = page.document, news = __NEWS__, KEY = "microwave-news";
+    const before = doc.getElementById("news-box");
+    if (before) before.remove();
+    let seen;
+    try {
+        page.localStorage.setItem(KEY + "-test", "1");
+        page.localStorage.removeItem(KEY + "-test");
+        seen = page.localStorage.getItem(KEY) || "";
+    } catch (error) { return; }
+    const unseen = news.entries.filter(entry => entry.date > seen);
+    if (!unseen.length) return;
+
+    function add(parent, tag, text) {
+        const element = doc.createElement(tag);
+        text.split("**").forEach((part, i) => {  // **bold**
+            const piece = i % 2 ? element.appendChild(doc.createElement("strong")) : element;
+            piece.append(part);
+        });
+        return parent.appendChild(element);
+    }
+    const box = doc.createElement("dialog"), form = doc.createElement("form");
+    box.id = "news-box";
+    form.method = "dialog";
+    add(box, "style", news.style);
+    add(box, "h2", news.title).id = "news-title";
+    box.setAttribute("aria-labelledby", "news-title");
+    unseen.flatMap(entry => entry.lines).slice(0, 5).forEach(line => add(box, "p", line));
+    add(form, "button", news.ok);
+    box.appendChild(form);
+    box.addEventListener("close", () => {
+        page.localStorage.setItem(KEY, unseen[0].date);
+        box.remove();
+    });
+    doc.body.appendChild(box);
+    box.showModal();
+})();
+</script>
+"""
+
+_NEWS_CSS = """
+#news-box { box-sizing: border-box; width: min(26rem, calc(100vw - 2rem)); max-height: 88dvh; overflow-y: auto; margin: auto; padding: 1.5rem;
+    border: 0; border-radius: 1.25rem; background: %s; color: %s; font: 400 1.125rem/1.5 Inter, system-ui, sans-serif; }
+#news-box::backdrop { background: rgba(0, 0, 0, 0.6); }
+#news-box h2 { margin: 0 0 1rem; padding: 0; font-size: 1.5rem; line-height: 1.3; font-weight: 700; color: inherit; }
+#news-box p { margin: 0 0 0.9rem; font-size: inherit; }
+#news-box button { width: 100%%; min-height: 3.25rem; margin-top: 0.35rem; border: 0; border-radius: 999px; background: #fb923c; color: #1c1000;
+    font: 700 1.2rem Inter, system-ui, sans-serif; cursor: pointer; }
+#news-box button:focus-visible { outline: 3px solid currentColor; outline-offset: -6px; }
+"""
+
+
+def show_news(title: str, ok: str, entries: list, is_dark: bool) -> None:
+    """A box with the news that this phone hasn't shown yet. `entries` come from news.recent()."""
+    if entries:
+        style = _NEWS_CSS % (("#1c1c20", "#f5f5f7") if is_dark else ("#ffffff", "#1f2937"))
+        news = json.dumps({"title": title, "ok": ok, "entries": entries, "style": style}).replace("<", "\\u003c")
+        components.html(_NEWS_JS.replace("__NEWS__", news), height=0)
 
 
 def inject_cursor_effects() -> None:

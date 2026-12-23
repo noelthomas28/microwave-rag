@@ -16,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "app"))
 os.environ["NTFY_TOPIC"] = ""       # no messages to Noel's phone from here
+import effects_v3  # noqa: E402
+import news  # noqa: E402
 import rag_engine as engine  # noqa: E402
 from screen_text import TEXT  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
@@ -84,6 +86,21 @@ with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.St
     check("Step 6 of 6" in shown(screen), "the way back leads to another step")
     press(screen, "step_close")
     check("cook" not in screen.query_params, "a closed recipe stays in the address")
+
+    # the news: on the first page, never during a recipe or a conversation, and always in the menu
+    boxes = []
+    real_box, real_news = effects_v3.show_news, news.recent
+    effects_v3.show_news = lambda title, ok, entries, is_dark: boxes.append(entries)
+    news.recent = lambda language: [language]
+    check(news.everything() in shown(opened()) and boxes == [["en"]], f"the news on the first page or in the menu: {boxes}")
+    check(news.everything("ml") in shown(opened(language=MALAYALAM)) and boxes == [["en"], ["ml"]], f"the news in Malayalam: {boxes}")
+    screen = opened(cook="smoky-paneer", step="4")
+    check(len(boxes) == 2, "the news comes up during a recipe")
+    ask(screen, "How do I bake a cake?")
+    boxes.clear()
+    press(screen, "return_below")
+    check(not boxes, "the news comes up during a conversation or a recipe")
+    effects_v3.show_news, news.recent = real_box, real_news
 
     screen = opened()
     ask(screen, "how long do i fry plantain")

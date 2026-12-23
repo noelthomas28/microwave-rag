@@ -19,6 +19,7 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -32,6 +33,7 @@ import codes  # noqa: E402
 import cook  # noqa: E402
 import diary  # noqa: E402
 import facts  # noqa: E402
+import news  # noqa: E402
 import rag_engine as engine  # noqa: E402
 import share  # noqa: E402
 from screen_text import TEXT  # noqa: E402
@@ -438,6 +440,18 @@ for asks, wanted in (("cooked", r"check that chicken is cooked right through"), 
 text = share.whatsapp_text("Q", "### CH1: Tikka\n\n**Use *it***\n\n| From | Set |\n|---|---|\n| Rice | **2** |")
 check("*CH1: Tikka*" in text and "Rice: *2*" in text and "|" not in text and "#" not in text, f"WhatsApp shows {text!r}")
 check(max(len(share.whatsapp_link("Q", facts.answer_text(name, language))) for name in READY for language in ("en", "ml")) < 30_000, "an answer is too long for WhatsApp")
+days = [entry["date"] for entry in news.NEWS]
+check(days == sorted(set(days), reverse=True), f"news.json: newest first, and one entry a day: {days}")
+for entry in news.NEWS:
+    check(date.fromisoformat(entry["date"]).isoformat() == entry["date"], f"news.json: {entry['date']} is not a date like 2026-12-24")
+    check(1 <= len(entry["en"]) == len(entry["ml"]) <= 4, f"news.json, {entry['date']}: 1 to 4 lines, as many in Malayalam as in English")
+    check(all(len(line.split()) <= 20 for line in entry["en"] + entry["ml"]), f"news.json, {entry['date']}: a line with more than 20 words")
+    check(all(line.count("**") % 2 == 0 for line in entry["en"] + entry["ml"]), f"news.json, {entry['date']}: bold text that will not show properly")
+    check(all(re.search(r"[\u0d00-\u0d7f]", line) for line in entry["ml"]), f"news.json, {entry['date']}: a line that isn't in Malayalam")
+made_up = [{"date": day, "en": [day], "ml": [day]} for day in ("2026-03-31", "2026-03-20", "2026-01-01")]
+check([entry["lines"] for entry in news.recent("en", date(2026, 4, 1), made_up)] == [["2026-03-31"], ["2026-03-20"]], "missed news doesn't come together, newest first, or old news comes back")
+check(not news.recent("ml", date(2026, 5, 1), made_up), "news older than 30 days is still shown")
+
 check(diary.when_and_where("Asia/Kolkata", "Mozilla/5.0 (Linux; Android 14)", 0) == "5:30 am in India, Android phone", "the wake-up message is wrong")
 check(diary.when_and_where(None, "", 0) == "5:30 am India time, another device" == diary.when_and_where("Nowhere/Town", "", 0), "without a time zone, the wake-up message fails")
 
