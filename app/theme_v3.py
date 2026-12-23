@@ -541,6 +541,9 @@ def inject_theme_v2(is_dark: bool) -> None:
         /* ==============================================================
            Welcome-state cards
            ============================================================== */
+        /* "Press Enter to submit form": English only, and it covers the dish name on a phone */
+        [data-testid="InputInstructions"] {{ display: none; }}
+
         .st-key-cooking_mode_card {{
             background: var(--surface-1);
             backdrop-filter: blur(20px) saturate(160%);
@@ -661,7 +664,10 @@ def inject_theme_v2(is_dark: bool) -> None:
             padding-bottom: 1rem;
         }}
 
-        .st-key-followup_btn button,
+        .st-key-language {{ margin-top: 1.25rem; }}      /* clear of Streamlit's own bar */
+        .st-key-language [role="radiogroup"] {{ justify-content: center; }}
+
+        [class*="st-key-next_btn_"] button,
         .st-key-detail_btn button {{
             border-radius: var(--radius-pill);
         }}
@@ -671,8 +677,12 @@ def inject_theme_v2(is_dark: bool) -> None:
            ============================================================== */
         @media (max-width: 640px) {{
             .hero-v2 {{
-                padding: var(--space-8) var(--space-4) var(--space-6);
-                min-height: 80svh;
+                padding: var(--space-6) var(--space-4) var(--space-4);
+                min-height: 0;
+            }}
+            .hero-v2 p.hero-subtitle {{
+                font-size: 1.2rem;
+                line-height: 1.5;
             }}
         }}
         </style>

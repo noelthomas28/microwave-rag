@@ -1,0 +1,1561 @@
+{
+ "HH1": {
+  "plain": "Steamed rava idli"
+ },
+ "HH2": {
+  "plain": "Thin savoury pancake of chana dal (kadala parippu) with greens and carrot",
+  "heats_first": "empty",
+  "tips": [
+   "Spread the batter on the tawa while the empty oven is heating. The tawa goes in only after the beep."
+  ]
+ },
+ "HH3": {
+  "plain": "Thin savoury pancake of moong dal (cherupayar parippu)",
+  "heats_first": "tawa",
+  "fixes": [
+   {
+    "was": "into a consistent flowing batter and press start.",
+    "now": "into a smooth, flowing batter.",
+    "why": "Your manual says 'press start' here, but nothing is in the oven yet. It is a slip."
+   }
+  ],
+  "tips": [
+   "The nuts, vegetables and onion go on top at the end."
+  ]
+ },
+ "HH4": {
+  "plain": "Toast topped with spinach (cheera) and tofu",
+  "mend": [
+   [
+    "To be mixed into a Spinach and Tofu Spread Spinach chopped (blanched)",
+    "For the spread: spinach, chopped and blanched"
+   ]
+  ]
+ },
+ "HH5": {
+  "plain": "Quinoa upma with vegetables"
+ },
+ "HH6": {
+  "plain": "Idli made with brown rice and moong dal"
+ },
+ "HH7": {
+  "plain": "Sweet buckwheat porridge with almond milk"
+ },
+ "HH8": {
+  "plain": "Flat bread with gram flour (kadalamavu) and fenugreek leaves (uluva ila)",
+  "heats_first": "tawa",
+  "mend": [
+   [
+    "\"g flour (besan)\"",
+    "\"Gram flour (besan)\""
+   ]
+  ],
+  "fixes": [
+   {
+    "was": "Select category and press start (preheat). Keep tawa on low rack inside microwave.",
+    "now": "Keep the tawa on low rack inside the microwave. Select category and press start (preheat).",
+    "why": "LG's step says START first and the tawa second. In all its other roti programs the empty tawa goes in before START, so the order is swapped here."
+   }
+  ]
+ },
+ "HH9": {
+  "plain": "Grilled zucchini, carrot, mushroom and capsicum",
+  "mend": [
+   [
+    "\"utensils\": \"Microwave safe glass bowl, High rack\"",
+    "\"utensils\": \"Microwave safe glass bowl, High rack, Multicook tawa\""
+   ]
+  ],
+  "tips": [
+   "At the beep, take the bowl out. For the second part the vegetables go on the tawa, on the high rack."
+  ]
+ },
+ "HH10": {
+  "plain": "Dry spiced scramble of soya granules"
+ },
+ "HH11": {
+  "plain": "Creamy brown rice with vegetables",
+  "tips": [
+   "At the last beep, mix the cooked onion and capsicum into the rice. LG's steps forget to say it."
+  ]
+ },
+ "HH12": {
+  "plain": "Tofu in tomato and capsicum masala"
+ },
+ "HH13": {
+  "plain": "Mixed dal cooked with vegetables",
+  "tips": [
+   "The 'paste' is the second group of ingredients, ground smooth with 2 tablespoons of water. The potatoes are missing from LG's list: add a small one, or leave it out."
+  ]
+ },
+ "HH14": {
+  "plain": "Rice cooked with tomato and fenugreek leaves (uluva ila)"
+ },
+ "HH15": {
+  "plain": "Small pizza on a ragi and maida base",
+  "heats_first": "empty",
+  "mend": [
+   [
+    "[\"Refined flour (maida) 0.5 cup +\", \"for dusting\"]",
+    "[\"Refined flour (maida)\", \"0.5 cup, plus a little for dusting\"]"
+   ]
+  ]
+ },
+ "HH16": {
+  "plain": "Potatoes with saffron (kunkumappoovu) and chilli flakes",
+  "tips": [
+   "LG's top line says high rack but its step says low rack, and we could not find out which is right. We follow the step."
+  ]
+ },
+ "HH17": {
+  "plain": "Flat broccoli and potato cutlets",
+  "mend": [
+   [
+    "\"utensils\": \"Microwave safe glass bowl\"",
+    "\"utensils\": \"Bowl, Multicook tawa, High rack\""
+   ]
+  ]
+ },
+ "HH18": {
+  "plain": "Fresh soya milk made from soya beans"
+ },
+ "HH19": {
+  "plain": "Carrot and moong dal soup",
+  "fixes": [
+   {
+    "was": "\"Add the carrots, green moong dal",
+    "now": "\"When beeps, add the carrots, green moong dal",
+    "why": "LG's steps leave out the beep here."
+   }
+  ],
+  "tips": [
+   "LG's list leaves out the cumin seeds, turmeric, coriander-cumin powder and chilli powder that its steps use. Add them to your taste."
+  ]
+ },
+ "HH20": {
+  "plain": "Gluten-free pasta in tomato sauce",
+  "mend": [
+   [
+    "[\"For the Sauce\", \"4 large pcs\"], ",
+    ""
+   ],
+   [
+    "[\"Other Ingredients\", \"1 tbsp\"], ",
+    ""
+   ]
+  ],
+  "tips": [
+   "Add enough water to cover the pasta before the first START. LG's step forgets the water, but then tells you to strain the pasta."
+  ]
+ },
+ "HH21": {
+  "plain": "Toast with garlic and celery",
+  "heats_first": "empty"
+ },
+ "HH22": {
+  "plain": "Rice cooked with red lentils (masoor dal)",
+  "mend": [
+   [
+    "[\"Brown rice, soaked for\", \"15\"], [\"minutes and drained\", \"1 cup\"]",
+    "[\"Brown rice (soaked for 15 minutes and drained)\", \"1 cup\"]"
+   ]
+  ]
+ },
+ "HH23": {
+  "plain": "Curry of kale and chickpeas (vella kadala)",
+  "mend": [
+   [
+    "[\"Tomatoes, diced 4 plum Chickpeas (Kabuli chana) drained and rinsed\", \"200 g\"]",
+    "[\"Tomatoes, diced\", \"4 (plum)\"], [\"Chickpeas (Kabuli chana), drained and rinsed\", \"200 g\"]"
+   ]
+  ]
+ },
+ "HH24": {
+  "plain": "Stuffed bitter gourd (pavakka)",
+  "fixes": [
+   {
+    "was": "\"Once cooled, use a spoon",
+    "now": "\"When beeps, take the bowl out. Once cooled, use a spoon",
+    "why": "LG's steps leave out the beep here."
+   }
+  ]
+ },
+ "HH25": {
+  "plain": "Cluster beans (kothavara) cooked with spices",
+  "tips": [
+   "LG's page is missing the amount of water. Our guess: start with half a cup, and add a little more at the next beep if it looks dry."
+  ]
+ },
+ "HH26": {
+  "plain": "Thick rava dosa with flax seed and vegetables",
+  "heats_first": "empty",
+  "fixes": [
+   {
+    "was": "12.5 cm. (5\\\") thick",
+    "now": "12.5 cm (5\\\") wide",
+    "why": "Your manual prints 'thick', but it means wide."
+   }
+  ],
+  "tips": [
+   "Use the baking powder from the list. LG's step calls it baking soda by mistake."
+  ]
+ },
+ "HH27": {
+  "plain": "Soft porridge of whole wheat, moong dal and vegetables",
+  "mend": [
+   [
+    "[\"Whole wheat, soaked for\", \"6\"], [\"hours (drained and ground into a paste)\", \"0.5 cup\"]",
+    "[\"Whole wheat (soaked for 6 hours, drained and ground into a paste)\", \"0.5 cup\"]"
+   ]
+  ]
+ },
+ "HH28": {
+  "plain": "Sweet brown rice porridge with almond milk"
+ },
+ "HH29": {
+  "plain": "Roasted garlic"
+ },
+ "HH30": {
+  "plain": "Roasted flax seeds",
+  "heats_first": "empty",
+  "tips": [
+   "The 'metal tray' is the tawa."
+  ]
+ },
+ "CH1": {
+  "plain": "Paneer pieces with capsicum, onion and tomato in curd and spices, grilled",
+  "heats_first": "tawa"
+ },
+ "CH2": {
+  "plain": "Whole tandoori chicken on the rotating rod",
+  "mend": [
+   [
+    "Assemble the rotisserie and insert the chicken tie up with thread.",
+    "Push the rotisserie bar through the middle of the chicken and tie it up with thread."
+   ]
+  ]
+ },
+ "CH2-BHTM": {
+  "plain": "Chicken breast in curd and tandoori spices, grilled on the rack"
+ },
+ "CH3": {
+  "plain": "Kababs of mashed white chickpeas (vella kadala)",
+  "heats_first": "tawa"
+ },
+ "CH4": {
+  "plain": "Small brinjals (vazhuthana) stuffed with onion and tomato masala",
+  "fixes": [
+   {
+    "was": "cauliflower florets",
+    "now": "Baigan (medium)",
+    "why": "Your manual prints 'cauliflower florets' here. LG's recipe book for the sister model MJ2886BWUM (page 38) lists brinjal, which matches the dish."
+   }
+  ],
+  "mend": [
+   [
+    "Keep aside slit the baigans cross ways with stems intact",
+    "Keep aside. Slit the baigans crosswise, leaving the stems on"
+   ],
+   [
+    "Keep the baigans on tawa drizzle some drops",
+    "Keep the baigans on tawa, drizzle some drops"
+   ]
+  ]
+ },
+ "CH5": {
+  "plain": "Whole small pomfret (avoli) in tandoori spices, grilled",
+  "tips": [
+   "For the first step you also need 3 tablespoons of besan (gram flour) and 2 tablespoons of lemon juice, extra to the list."
+  ]
+ },
+ "CH6": {
+  "plain": "Flat kababs of minced mutton and chana dal",
+  "fixes": [
+   {
+    "was": "\"Grind the cooked mutton",
+    "now": "\"When beeps, take the bowl out. Grind the cooked mutton",
+    "why": "LG's steps leave out the beep here."
+   }
+  ]
+ },
+ "CH7": {
+  "plain": "Kababs of sweet corn and potato"
+ },
+ "CH8": {
+  "plain": "Tomatoes stuffed with paneer",
+  "fixes": [
+   {
+    "was": "\"Turn over the tomato and press start. Put oil.\"",
+    "now": "\"When beeps, turn over the tomatoes, put a little oil and press start.\"",
+    "why": "LG's steps leave out the beep here."
+   },
+   {
+    "was": "\"Turn over the side again and press start.",
+    "now": "\"When beeps, turn them over again and press start.",
+    "why": "LG's steps leave out the beep here."
+   }
+  ]
+ },
+ "CH9": {
+  "plain": "Potato pieces in curd and tandoori spices, grilled",
+  "fixes": [
+   {
+    "was": "\"1 cup\", \"1.5 cups\", \"2 cups\"",
+    "now": "\"1 tbsp\", \"1.5 tbsps\", \"2 tbsps\"",
+    "why": "Your manual prints cups of garlic paste. LG's recipe book for the sister model MJ2886BWUM (page 39) says tablespoons."
+   }
+  ]
+ },
+ "CH10": {
+  "plain": "Chicken pieces with ginger, garlic and pepper, grilled",
+  "tips": [],
+  "mend": [
+   [
+    "Adjust the wooden skewers inside the chicken pieces (one skewer in 1 piece).",
+    "Push one wooden skewer into each piece of chicken."
+   ]
+  ]
+ },
+ "CH11": {
+  "plain": "Mushrooms (koon) in curd and spices, grilled"
+ },
+ "CH12": {
+  "plain": "Boneless fish cubes in cream, curd and spices, grilled",
+  "tips": [
+   "For the first step you also need 3 tablespoons of besan (gram flour) and 2 tablespoons of lemon juice, extra to the list."
+  ]
+ },
+ "CH13": {
+  "plain": "Colocasia (chembu) slices in curd and spices, grilled"
+ },
+ "CH14": {
+  "plain": "Kababs of potato and paneer",
+  "heats_first": "empty"
+ },
+ "CH15": {
+  "plain": "Boneless chicken cubes in barbecue sauce and chilli flakes, grilled",
+  "fixes": [
+   {
+    "was": "\"utensils\": \"Spicy Chicken Kababs\"",
+    "now": "\"utensils\": \"Multicook tawa, High rack\"",
+    "why": "Your manual prints the dish name where the utensils should be. The steps, and LG's recipe book for the sister model MJ2886BWUM (page 41), use the tawa on the high rack."
+   }
+  ],
+  "tips": [
+   "LG prints 1 tablespoon of oregano for 300 g and 400 g. That looks like a slip for 1 teaspoon, so start with a teaspoon."
+  ]
+ },
+ "CH16": {
+  "plain": "Flat kababs of minced chicken"
+ },
+ "CH17": {
+  "plain": "Kababs of chana dal with snake gourd (padavalanga) and pumpkin (mathanga) peels"
+ },
+ "CH18": {
+  "plain": "Kababs of mixed vegetables and cashew (kasuvandi)"
+ },
+ "CH19": {
+  "plain": "Kababs of minced mutton, with tomato"
+ },
+ "CH20": {
+  "plain": "Okra (vendakka) stuffed with dry spices"
+ },
+ "CH21": {
+  "plain": "Large prawns (chemmeen) in cream and tandoori spices, grilled"
+ },
+ "CH22": {
+  "plain": "Boneless chicken in cream and cardamom, on the rotating rod"
+ },
+ "CH22-BHTM": {
+  "plain": "Boneless chicken in cream and cardamom, grilled on the tawa"
+ },
+ "CH23": {
+  "plain": "Boneless mutton in pickle-style spices, on the rotating rod",
+  "mend": [
+   [
+    "peeled, deseed and grind in a mixer\"",
+    "peeled, deseeded and ground in a mixer)\""
+   ]
+  ]
+ },
+ "CH23-BHTM": {
+  "plain": "Paneer with capsicum and onion in tandoori spices, grilled"
+ },
+ "CH24": {
+  "plain": "Kababs of raw banana, sweet potato and apple, stuffed with nuts"
+ },
+ "CH25": {
+  "plain": "Kababs of potato, peas, spinach and curd"
+ },
+ "IC1": {
+  "plain": "Mixed vegetable curry"
+ },
+ "IC2": {
+  "plain": "Paneer in tomato and capsicum masala",
+  "fixes": [
+   {
+    "was": "[[\"Capsicum and Onion (sliced)\"",
+    "now": "[[\"Paneer cubes\", [\"100 g\", \"200 g\", \"300 g\", \"400 g\", \"500 g\"]], [\"Capsicum and Onion (sliced)\"",
+    "why": "Your manual's list leaves out the paneer. LG's recipe book for the sister model MJ2886BWUM (page 56) lists it first. The weight you choose is the weight of the paneer."
+   }
+  ]
+ },
+ "IC3": {
+  "plain": "Dal with a spiced tempering"
+ },
+ "IC4": {
+  "plain": "Sambar",
+  "tips": [
+   "For the tempering in step 2 you also need mustard seeds, hing (kayam), curry leaves, coriander and red chilli."
+  ]
+ },
+ "IC5": {
+  "plain": "Boiled potatoes in thick curd masala"
+ },
+ "IC6": {
+  "plain": "Roasted brinjal (vazhuthana), mashed with onion and tomato"
+ },
+ "IC7": {
+  "plain": "Curd and gram flour curry, like moru curry"
+ },
+ "IC8": {
+  "plain": "Baked wheat balls, eaten with dal",
+  "heats_first": "empty"
+ },
+ "IC9": {
+  "plain": "Moong dal cooked with vegetables and coconut"
+ },
+ "IC10": {
+  "plain": "Sweet and sour toor dal (thuvara parippu) with jaggery"
+ },
+ "IC11": {
+  "plain": "Chicken in creamy tomato and cashew gravy"
+ },
+ "IC12": {
+  "plain": "Beans thoran with coconut"
+ },
+ "IC13": {
+  "plain": "Paneer in rich cashew gravy"
+ },
+ "IC14": {
+  "plain": "Savoury baked cake of rice, urad dal and vegetables",
+  "heats_first": "empty"
+ },
+ "IC15": {
+  "plain": "Gram flour dumplings in curd gravy"
+ },
+ "IC16": {
+  "plain": "Potato and cauliflower dry curry"
+ },
+ "IC17": {
+  "plain": "Paneer and green peas curry"
+ },
+ "IC18": {
+  "plain": "Chicken in tomato and capsicum masala"
+ },
+ "IC19": {
+  "plain": "Bottle gourd (churakka) dumplings in gravy",
+  "mend": [
+   [
+    "When beeps, remove in a Microwave safe bowl add oil",
+    "When beeps, take the dish out. In a Microwave safe bowl add oil"
+   ],
+   [
+    "coriander power",
+    "coriander powder"
+   ]
+  ]
+ },
+ "IC20": {
+  "plain": "Boiled eggs and green peas in gravy",
+  "tips": [
+   "Always cut the boiled eggs in half first. A whole boiled egg can burst in a microwave."
+  ]
+ },
+ "IC21": {
+  "plain": "Prawns (chemmeen) and green peas curry"
+ },
+ "IC22": {
+  "plain": "Chicken legs in curd and cream masala",
+  "tips": [
+   "Before the bowl of gravy goes in, take the high rack out. A metal rack must not stay in for the microwave part."
+  ]
+ },
+ "IC23": {
+  "plain": "Corn and green peas in curd gravy"
+ },
+ "IC24": {
+  "plain": "Baked wheat balls stuffed with roasted gram flour (sattu)",
+  "heats_first": "tawa",
+  "mend": [
+   [
+    "change over the slide",
+    "turn them over"
+   ]
+  ],
+  "tips": [
+   "Add the water for the stuffing one spoon at a time and stop when it just holds together. The 1 or 2 cups LG prints would make it far too wet."
+  ]
+ },
+ "IC25": {
+  "plain": "Mashed brinjal (vazhuthana) and tomato with mustard oil"
+ },
+ "IC26": {
+  "plain": "Potato with fenugreek leaves (uluva ila)"
+ },
+ "SC1": {
+  "plain": "Rava halwa, like kesari",
+  "tips": [
+   "LG's steps mention the sugar twice. The amount in the list is the total, so add half each time."
+  ]
+ },
+ "SC2": {
+  "plain": "Gram flour laddu"
+ },
+ "SC3": {
+  "plain": "Bread pudding slices in thick sweet milk"
+ },
+ "SC4": {
+  "plain": "Vermicelli (semiya) payasam"
+ },
+ "SC5": {
+  "plain": "Mysore pak, a gram flour and ghee sweet"
+ },
+ "SC6": {
+  "plain": "Coconut burfi"
+ },
+ "SC7": {
+  "plain": "Soft paneer and condensed milk sweet"
+ },
+ "SC8": {
+  "plain": "Thick sweet milk with paneer and nuts",
+  "fixes": [
+   {
+    "was": "[\"Elaichi Powder\", \"0.25 cup\"]",
+    "now": "[\"Elaichi Powder\", \"0.25 tsp\"]",
+    "why": "Your manual prints a quarter CUP of cardamom powder. LG's recipe book for the sister model MJ2886BWUM (page 65) says a quarter teaspoon."
+   }
+  ]
+ },
+ "SC9": {
+  "plain": "Broken rice payasam",
+  "tips": [
+   "Keep back a little of the milk. The step after the beep asks for 'more milk'."
+  ]
+ },
+ "SC10": {
+  "plain": "Pumpkin (mathanga) payasam"
+ },
+ "SC11": {
+  "plain": "Dry sweet vermicelli (semiya) with nuts"
+ },
+ "SC12": {
+  "plain": "Milk powder burfi",
+  "tips": [
+   "Step 1 also uses a little corn flour, which LG's list leaves out."
+  ]
+ },
+ "SC13": {
+  "plain": "Soft grainy milk and paneer sweet"
+ },
+ "SC14": {
+  "plain": "Cashew (kasuvandi) burfi"
+ },
+ "SC15": {
+  "plain": "Almond halwa"
+ },
+ "rd1": {
+  "plain": "Chicken biryani"
+ },
+ "rd2": {
+  "plain": "Mutton biryani"
+ },
+ "rd3": {
+  "plain": "Malabar style chicken biryani",
+  "tips": [
+   "You also need some chopped coriander and mint leaves."
+  ]
+ },
+ "rd4": {
+  "plain": "Fried rice with pineapple and vegetables",
+  "mend": [
+   [
+    "When beeps, remove, in another",
+    "When beeps, take the bowl out. In another"
+   ]
+  ]
+ },
+ "rd5": {
+  "plain": "Vegetable pulao"
+ },
+ "rd6": {
+  "plain": "Spiced rice with mixed vegetables"
+ },
+ "rd7": {
+  "plain": "Pepper rice with coconut"
+ },
+ "rd8": {
+  "plain": "Saffron rice with nuts"
+ },
+ "rd9": {
+  "plain": "Fish biryani, Bengali style",
+  "tips": [
+   "Start with raw rice that has been soaked. LG's list says 'cooked', but its own steps cook the rice."
+  ]
+ },
+ "rd10": {
+  "plain": "Mushroom (koon) pulao"
+ },
+ "rd11": {
+  "plain": "Three-coloured rice: beetroot, plain and mint"
+ },
+ "rd12": {
+  "plain": "Egg biryani",
+  "tips": [
+   "Always cut the boiled eggs in half first. A whole boiled egg can burst in a microwave."
+  ]
+ },
+ "rd13": {
+  "plain": "Chickpea (vella kadala) rice with pickle-style spices",
+  "tips": [
+   "LG's steps forget the chickpeas. Add them together with the pickle paste and spices."
+  ]
+ },
+ "rd14": {
+  "plain": "Rice with fenugreek leaves (uluva ila)"
+ },
+ "rd15": {
+  "plain": "Coconut rice"
+ },
+ "CC1": {
+  "plain": "Sweet and spicy apple and tomato chutney"
+ },
+ "CC2": {
+  "plain": "Lemon pickle"
+ },
+ "CC3": {
+  "plain": "Mixed vegetable pickle"
+ },
+ "CC4": {
+  "plain": "Tomato sauce for pizza"
+ },
+ "CC5": {
+  "plain": "Tomato sauce"
+ },
+ "CC6": {
+  "plain": "Dry spiced dal and coconut powder, like chammanthi podi"
+ },
+ "CC7": {
+  "plain": "Garlic (veluthulli) chutney"
+ },
+ "CC8": {
+  "plain": "Sour and spicy Chinese-style sauce"
+ },
+ "CC9": {
+  "plain": "Raw mango (pachamanga) chutney"
+ },
+ "CC10": {
+  "plain": "Coconut chutney"
+ },
+ "br1": {
+  "plain": "Naan, a soft maida flat bread",
+  "heats_first": "tawa"
+ },
+ "br2": {
+  "plain": "Layered wheat paratha",
+  "heats_first": "tawa"
+ },
+ "br3": {
+  "plain": "Appam",
+  "heats_first": "tawa",
+  "mend": [
+   [
+    "[\"Coconut water To dissolve yeast and for\", \"diluting the batter\"]",
+    "[\"Coconut water\", \"To dissolve the yeast and thin the batter\"]"
+   ]
+  ]
+ },
+ "br4": {
+  "plain": "Spiced wheat roti with onion",
+  "heats_first": "tawa"
+ },
+ "br5": {
+  "plain": "Roti of wheat and gram flour with fenugreek",
+  "heats_first": "tawa",
+  "mend": [
+   [
+    "Select category and keep the tawa and low rack inside the microwave and press start.",
+    "Keep the tawa and low rack inside the microwave. Select category and press start."
+   ],
+   [
+    "(each approx 50 g) grease the surface on which roti will be rolled with little oil. Take the dough and roll out the roti to 5 diameter.",
+    "(each approx. 50 g). Grease the rolling surface with a little oil. Roll out each roti to 12.5 cm (5\\\") diameter."
+   ],
+   [
+    "into, 11",
+    "into 11"
+   ]
+  ]
+ },
+ "br6": {
+  "plain": "Naan stuffed with paneer",
+  "heats_first": "tawa"
+ },
+ "br7": {
+  "plain": "Crisp, flaky wheat paratha",
+  "heats_first": "tawa",
+  "mend": [
+   [
+    "Keep the tawa on low rack and select category and keep the tawa inside the microwave and press start.",
+    "Keep the tawa on low rack inside the microwave. Select category and press start."
+   ]
+  ]
+ },
+ "br8": {
+  "plain": "Mint (pudina) paratha",
+  "heats_first": "tawa"
+ },
+ "br9": {
+  "plain": "Paratha with mashed kidney beans (rajma)",
+  "heats_first": "tawa"
+ },
+ "br10": {
+  "plain": "Paratha stuffed with paneer",
+  "heats_first": "tawa"
+ },
+ "br11": {
+  "plain": "Soft raised maida bread",
+  "heats_first": "empty"
+ },
+ "br12": {
+  "plain": "Paratha stuffed with cooked dal",
+  "heats_first": "tawa"
+ },
+ "br13": {
+  "plain": "Paratha stuffed with potato",
+  "heats_first": "tawa"
+ },
+ "br14": {
+  "plain": "Paratha with spinach (cheera)",
+  "heats_first": "tawa",
+  "fixes": [
+   {
+    "was": "Roll out the ball a little and put 1 tbsp stuffing and seal it carefully and roll it again slightly to oval shape",
+    "now": "Roll it out to an oval shape",
+    "why": "Your manual talks about a stuffing here, but this paratha has none: the spinach is already in the dough."
+   }
+  ]
+ },
+ "br15": {
+  "plain": "Paratha stuffed with cauliflower",
+  "heats_first": "tawa",
+  "fixes": [
+   {
+    "was": "keep on high rack. Keep high rack and wawa inside",
+    "now": "keep on low rack. Keep low rack and tawa inside",
+    "why": "Your manual says 'high rack' in this step but 'low rack' at the top. LG's recipe book for the sister model MJ2886BWUM (page 50) says low rack."
+   }
+  ]
+ },
+ "br16": {
+  "plain": "Paratha with ajwain (ayamodakam) seeds",
+  "heats_first": "tawa"
+ },
+ "br17": {
+  "plain": "Paratha stuffed with onion",
+  "heats_first": "tawa",
+  "fixes": [
+   {
+    "was": "keep on rack. Keep high rack and wawa inside",
+    "now": "keep on low rack. Keep low rack and tawa inside",
+    "why": "Your manual says 'high rack' in this step but 'low rack' at the top. LG's recipe book for the sister model MJ2886BWUM (page 50) says low rack."
+   }
+  ]
+ },
+ "br18": {
+  "plain": "Tangy spiced paratha",
+  "heats_first": "tawa"
+ },
+ "br19": {
+  "plain": "Paratha stuffed with potato and cauliflower",
+  "heats_first": "tawa",
+  "fixes": [
+   {
+    "was": "[\"Chopped green chilli (deseeded)\", \"1 cup\"], [\"Boiled and grated gobhi\", \"3 nos.\"]",
+    "now": "[\"Chopped green chilli (deseeded)\", \"3 nos.\"], [\"Boiled and grated gobhi\", \"1 cup\"]",
+    "why": "Your manual swaps two amounts and asks for a whole cup of chillies. LG's recipe book for the sister model MJ2886BWUM (page 52) says 3 chillies and 1 cup of cauliflower."
+   }
+  ]
+ },
+ "br20": {
+  "plain": "Paratha with fenugreek leaves (uluva ila)",
+  "heats_first": "tawa"
+ },
+ "br21": {
+  "plain": "Paratha stuffed with cabbage",
+  "heats_first": "tawa"
+ },
+ "br22": {
+  "plain": "Paratha stuffed with sweet corn",
+  "heats_first": "tawa"
+ },
+ "br23": {
+  "plain": "Paratha stuffed with carrot",
+  "heats_first": "tawa"
+ },
+ "br24": {
+  "plain": "Paratha stuffed with green peas",
+  "heats_first": "tawa"
+ },
+ "br25": {
+  "plain": "Paratha stuffed with mushroom (koon)",
+  "heats_first": "tawa"
+ },
+ "Gh1": {
+  "plain": "Ghee made from cream (malai)"
+ },
+ "dF1": {
+  "plain": "Chicken nuggets with very little oil"
+ },
+ "dF2": {
+  "plain": "Potato chips with very little oil"
+ },
+ "dF3": {
+  "plain": "Sweet half-moon pastries filled with khoya and coconut",
+  "heats_first": "tawa",
+  "mend": [
+   [
+    " *Place the rolled out circle in a *gujia mould",
+    " Place the rolled out circle in a gujia mould (LG does not supply one)"
+   ],
+   [
+    ", \"*Not provided with LG standard accessories.\"",
+    ""
+   ]
+  ]
+ },
+ "dF4": {
+  "plain": "Samosa with potato and peas",
+  "heats_first": "tawa",
+  "tips": [
+   "These amounts make 16 samosas, but the program is for 8. Cook them in two rounds."
+  ]
+ },
+ "dF5": {
+  "plain": "Bread stuffed with potato, in gram flour batter",
+  "heats_first": "tawa"
+ },
+ "dF6": {
+  "plain": "Paneer in gram flour batter, like bajji",
+  "heats_first": "tawa"
+ },
+ "dF7": {
+  "plain": "Parippu vada",
+  "heats_first": "tawa"
+ },
+ "dF8": {
+  "plain": "Chicken 65",
+  "fixes": [
+   {
+    "was": "\"When beeps, take marinated chicken pieces",
+    "now": "\"Take marinated chicken pieces",
+    "why": "Your manual says 'When beeps' here, but nothing has been started yet. LG's recipe book for the sister model MJ2886BWUM does not say it."
+   }
+  ]
+ },
+ "dF9": {
+  "plain": "Potato patties stuffed with peas"
+ },
+ "dF10": {
+  "plain": "Bread rolls filled with mushroom (koon)",
+  "heats_first": "tawa"
+ },
+ "dF11": {
+  "plain": "Sago (chowari) and potato vada"
+ },
+ "dF12": {
+  "plain": "Boneless fish in spiced gram flour coating"
+ },
+ "dF13": {
+  "plain": "Potato bonda"
+ },
+ "dF14": {
+  "plain": "Onion pakoda (ulli vada)",
+  "heats_first": "tawa",
+  "mend": [
+   [
+    " Cut into 3.8 cm (1.5\\\") cubes",
+    ""
+   ]
+  ]
+ },
+ "dF15": {
+  "plain": "Large green chillies stuffed with potato, like mulaku bajji",
+  "heats_first": "tawa"
+ },
+ "dF16": {
+  "plain": "Potato bajji",
+  "heats_first": "tawa"
+ },
+ "dF17": {
+  "plain": "Flat soya bean and potato cutlets"
+ },
+ "dF18": {
+  "plain": "Flat oats and potato cutlets"
+ },
+ "dF19": {
+  "plain": "Vada of chana dal, potato and fenugreek leaves (uluva ila)",
+  "fixes": [
+   {
+    "was": "Take the multicook tawa and high rack and keep inside the microwave.",
+    "now": "Put the vadas on the tawa and the tawa on the high rack. Keep both inside the microwave.",
+    "why": "Your manual forgets to say that the vadas go on the tawa first. At the first beep it tells you to turn them, so they must be there already."
+   }
+  ]
+ },
+ "dF20": {
+  "plain": "Flat beaten rice (aval) and potato cutlets",
+  "fixes": [
+   {
+    "was": "Take the multicook tawa and high rack and keep inside the microwave.",
+    "now": "Put the patties on the tawa and the tawa on the high rack. Keep both inside the microwave.",
+    "why": "Your manual forgets to say that the patties go on the tawa first. At the first beep it tells you to turn them, so they must be there already."
+   }
+  ]
+ },
+ "dF21": {
+  "plain": "Bread dipped in egg, with potato",
+  "heats_first": "tawa"
+ },
+ "dF22": {
+  "plain": "Potato balls with a coconut filling"
+ },
+ "dF23": {
+  "plain": "Flat spinach (cheera) and potato cutlets"
+ },
+ "dF24": {
+  "plain": "Flat corn and potato cutlets"
+ },
+ "dF25": {
+  "plain": "Mixed vegetable bajji",
+  "heats_first": "tawa"
+ },
+ "HP1": {
+  "plain": "Black chickpeas (kadala)"
+ },
+ "HP2": {
+  "plain": "Bitter gourd (pavakka) with coconut"
+ },
+ "HP3": {
+  "plain": "Boneless chicken in lemon sauce"
+ },
+ "HP4": {
+  "plain": "Pomfret (avoli) with black pepper (kurumulaku)"
+ },
+ "HP5": {
+  "plain": "Soya bean idli"
+ },
+ "HP6": {
+  "plain": "Soya chunks with potato"
+ },
+ "HP7": {
+  "plain": "Brinjal (vazhuthana) in curd"
+ },
+ "HP8": {
+  "plain": "Curd with cooked bathua greens, like cheera pachadi"
+ },
+ "HP9": {
+  "plain": "Soya bean curry"
+ },
+ "HP10": {
+  "plain": "Dal with spinach (cheera)"
+ },
+ "HP11": {
+  "plain": "Moong dal (cherupayar parippu)"
+ },
+ "HP12": {
+  "plain": "Cabbage and spinach leaves rolled around vegetables"
+ },
+ "HP13": {
+  "plain": "Flaked spicy fish (meen)"
+ },
+ "HP14": {
+  "plain": "Soft rice and moong dal with vegetables"
+ },
+ "HP15": {
+  "plain": "Oats idli"
+ },
+ "HP16": {
+  "plain": "Broken wheat and moong dal with vegetables"
+ },
+ "HP17": {
+  "plain": "Fish cutlet",
+  "fixes": [
+   {
+    "was": "press start. Mash the fish.\"",
+    "now": "press start.\"",
+    "why": "LG's steps leave out the beep here."
+   },
+   {
+    "was": "\"Remove the bowl from microwave oven and add",
+    "now": "\"When beeps, take the bowl out and mash the fish. Add",
+    "why": "LG's steps leave out the beep here."
+   },
+   {
+    "was": "Put some oil around the cutlets. Keep this on high rack",
+    "now": "Put them on the tawa, put some oil around them, and keep the tawa on the high rack.",
+    "why": "Your manual forgets to say that the cutlets go on the tawa. LG's recipe book for the sister model MJ2886BWUM (page 20) says so."
+   }
+  ]
+ },
+ "HP18": {
+  "plain": "Pomfret (avoli) in masala"
+ },
+ "HP19": {
+  "plain": "Fish in tamarind gravy, like meen mulakittathu"
+ },
+ "HP20": {
+  "plain": "Prawns (chemmeen) with mustard and green coconut"
+ },
+ "HP21": {
+  "plain": "Crab (njandu) curry with coconut milk"
+ },
+ "HP22": {
+  "plain": "Fish in tamarind and coconut milk gravy"
+ },
+ "HP23": {
+  "plain": "Sago (chowari) with potato and peanuts"
+ },
+ "HP24": {
+  "plain": "Home-made cereal of rice, dal, beaten rice (aval) and nuts"
+ },
+ "HP25": {
+  "plain": "Soft rice and moong dal, like kanji"
+ },
+ "So1": {
+  "plain": "Sweet corn soup"
+ },
+ "So2": {
+  "plain": "Mushroom (koon) soup"
+ },
+ "So3": {
+  "plain": "Soup with small stuffed dumplings"
+ },
+ "So4": {
+  "plain": "Chicken soup with cream"
+ },
+ "So5": {
+  "plain": "Tomato soup with Indian spices"
+ },
+ "So6": {
+  "plain": "Rasam"
+ },
+ "So7": {
+  "plain": "Dal, rice and apple soup with curry spices"
+ },
+ "So8": {
+  "plain": "Hot and sour vegetable soup",
+  "fixes": [
+   {
+    "was": "[\"Vinegar\", \"2 cups\"]",
+    "now": "[\"Vinegar\", \"As per taste\"]",
+    "why": "Your manual prints 2 cups of vinegar. LG's recipe book for the sister model MJ2886BWUM (page 24) says to taste."
+   }
+  ]
+ },
+ "So9": {
+  "plain": "Tomato soup"
+ },
+ "So10": {
+  "plain": "Spinach (cheera) and corn soup"
+ },
+ "So11": {
+  "plain": "Chicken soup",
+  "mend": [
+   [
+    "[\"Cornflour Paste 2 tbsp (mixed with 0.5 cup\", \"water)\"]",
+    "[\"Cornflour paste\", \"2 tbsp (mixed with 0.5 cup water)\"]"
+   ]
+  ]
+ },
+ "So12": {
+  "plain": "Sour and spicy Thai prawn soup"
+ },
+ "So13": {
+  "plain": "Thin dal soup"
+ },
+ "So14": {
+  "plain": "Walnut and mint soup"
+ },
+ "So15": {
+  "plain": "Red lentil soup with curry powder"
+ },
+ "So16": {
+  "plain": "Almond soup"
+ },
+ "So17": {
+  "plain": "Lemon and coriander soup",
+  "mend": [
+   [
+    "[\"Besan 2 tbsps (dissolved in 0.25 cup\", \"water)\"]",
+    "[\"Besan\", \"2 tbsps (dissolved in 0.25 cup water)\"]"
+   ]
+  ]
+ },
+ "So18": {
+  "plain": "Mutton soup"
+ },
+ "Co1": {
+  "plain": "Pasta in spinach and cream sauce"
+ },
+ "Co2": {
+  "plain": "Vegetables baked in white sauce with cheese"
+ },
+ "Co3": {
+  "plain": "Mushrooms baked in white sauce with cheese"
+ },
+ "Co4": {
+  "plain": "Lasagne: pasta sheets layered with vegetables and cheese"
+ },
+ "Co5": {
+  "plain": "Macaroni with vegetables"
+ },
+ "Co6": {
+  "plain": "Chicken in Thai red curry sauce with peanuts"
+ },
+ "Co7": {
+  "plain": "Toasted French bread with tomato and olives",
+  "heats_first": "empty",
+  "mend": [
+   [
+    "To be mixed together for the marinated tomatoes: Tomatoes (sliced)",
+    "Tomatoes (sliced; mix these with the rows below)"
+   ]
+  ]
+ },
+ "Co8": {
+  "plain": "Paneer and capsicum in chilli sauce"
+ },
+ "Co9": {
+  "plain": "Potato and maida dumplings in pizza sauce"
+ },
+ "Co10": {
+  "plain": "Vegetables in sweet and sour sauce"
+ },
+ "Co11": {
+  "plain": "Creamy Italian rice with vegetables"
+ },
+ "Co12": {
+  "plain": "Spaghetti in tomato sauce"
+ },
+ "Co13": {
+  "plain": "Pasta parcels filled with paneer and spinach",
+  "fixes": [
+   {
+    "was": "approx. 0.65 mm broad",
+    "now": "approx. 6.5 cm broad",
+    "why": "Your manual prints 0.65 mm, which is thinner than a pin. LG's recipe book for the sister model MJ2886BWUM (page 31) says 2.5 inches, which is about 6.5 cm."
+   }
+  ]
+ },
+ "Co14": {
+  "plain": "Rice with sweet corn, tomato and cheese"
+ },
+ "Co15": {
+  "plain": "Broccoli in butter and milk sauce"
+ },
+ "Co16": {
+  "plain": "Prawns (chemmeen) in garlic butter",
+  "mend": [
+   [
+    ", [\"Weight-\", \"4\"]",
+    ""
+   ]
+  ]
+ },
+ "Co17": {
+  "plain": "Chilli chicken"
+ },
+ "Co18": {
+  "plain": "Noodles with vegetables"
+ },
+ "Co19": {
+  "plain": "Vegetables in hot garlic sauce"
+ },
+ "Co20": {
+  "plain": "Spicy Chinese-style chicken",
+  "tips": [
+   "LG gives amounts only for 500 g of chicken. For less chicken, use less of everything."
+  ]
+ },
+ "Co21": {
+  "plain": "Vegetable balls in Manchurian sauce",
+  "fixes": [
+   {
+    "was": "\"In a microwave safe flat glass dish keep the manchurian balls\"",
+    "now": "\"In a microwave safe flat glass dish keep the manchurian balls. Select category and press start.\"",
+    "why": "LG's steps forget to say START here, but the next step waits for a beep."
+   }
+  ]
+ },
+ "Co22": {
+  "plain": "Soya chunks in chilli sauce"
+ },
+ "Co23": {
+  "plain": "Steamed egg with tofu"
+ },
+ "Co24": {
+  "plain": "Broccoli and capsicum stir fry with almonds"
+ },
+ "PS1": {
+  "plain": "Heating raw milk to make it safe, using LG's milk kit",
+  "tips": [
+   "The screen also asks how cold the milk is: choose 4 °C for milk from the fridge, 25 °C for milk at room temperature."
+  ]
+ },
+ "dd1": {
+  "plain": "Tea"
+ },
+ "dd2": {
+  "plain": "Coffee"
+ },
+ "dd3": {
+  "plain": "Spiced tea",
+  "tips": [
+   "The last START boils the tea a little longer, so it becomes stronger. LG calls this 'dragging'."
+  ]
+ },
+ "dd4": {
+  "plain": "Ginger tea",
+  "tips": [
+   "The last START boils the tea a little longer, so it becomes stronger. LG calls this 'dragging'."
+  ]
+ },
+ "dd5": {
+  "plain": "Tulsi tea",
+  "tips": [
+   "The last START boils the tea a little longer, so it becomes stronger. LG calls this 'dragging'."
+  ]
+ },
+ "PA1": {
+  "plain": "Fresh paneer made from milk"
+ },
+ "CU1": {
+  "plain": "Curd (thairu) made from milk"
+ },
+ "CU2": {
+  "plain": "Sweet flavoured yoghurt",
+  "fixes": [
+   {
+    "was": "\"500 ml\"]",
+    "now": "\"A few drops, to taste\"]",
+    "why": "Both LG books print 500 ml of essence. That can't be right: the curd, condensed milk and cream already add up to 500 ml. 'A few drops' is our best guess, not LG's."
+   }
+  ],
+  "heats_first": "empty"
+ },
+ "CF1": {
+  "plain": "Omelette"
+ },
+ "CF2": {
+  "plain": "Sweet corn and fruit chaat"
+ },
+ "CF3": {
+  "plain": "Vermicelli (semiya) upma"
+ },
+ "CF4": {
+  "plain": "Pizza on a ready-made base",
+  "heats_first": "empty",
+  "tips": [
+   "At the second beep LG says to keep the door closed and let it carry on. If the time on the screen has stopped, press START."
+  ]
+ },
+ "CF5": {
+  "plain": "Garlic bread with cheese",
+  "heats_first": "empty"
+ },
+ "CF6": {
+  "plain": "Oats and chocolate bars"
+ },
+ "CF7": {
+  "plain": "Apple pie",
+  "fixes": [
+   {
+    "was": "[\"Nutmeg powder\", \"0.25 cup\"]",
+    "now": "[\"Nutmeg powder\", \"0.25 tsp\"]",
+    "why": "Your manual prints a quarter CUP of nutmeg. LG's recipe book for the sister model MJ2886BWUM (page 79) says a quarter teaspoon."
+   },
+   {
+    "was": "[\"Salt\", \"0.25 cup\"]",
+    "now": "[\"Salt\", \"0.25 tsp\"]",
+    "why": "Your manual prints a quarter CUP of salt in the filling. LG's recipe book for the sister model MJ2886BWUM (page 79) says a quarter teaspoon."
+   }
+  ],
+  "heats_first": "empty"
+ },
+ "CF8": {
+  "plain": "Bread pudding"
+ },
+ "CF9": {
+  "plain": "Nachos with cheese"
+ },
+ "CF10": {
+  "plain": "Chocolate balls, no baking"
+ },
+ "CF11": {
+  "plain": "Strawberry custard"
+ },
+ "CF12": {
+  "plain": "Vegetable burger"
+ },
+ "CF13": {
+  "plain": "Pizza with home-made base, mushroom and capsicum",
+  "heats_first": "empty",
+  "mend": [
+   [
+    "chopped yellow and red bell pepper\"",
+    "chopped yellow and red bell pepper)\""
+   ]
+  ]
+ },
+ "CF14": {
+  "plain": "Noodle and vegetable cutlets"
+ },
+ "CF15": {
+  "plain": "Bread rolls stuffed with potato",
+  "fixes": [
+   {
+    "was": "\"Dissolve the yeast in lukewarm water, stir in sugar and keep for 10 minutes till frothy.\", ",
+    "now": "",
+    "why": "Your manual starts with a yeast step that belongs to pizza dough. LG's recipe book for the sister model MJ2886BWUM (page 81) does not have it."
+   }
+  ]
+ },
+ "CF16": {
+  "plain": "Apple custard",
+  "steps": {
+   "now": [
+    "Mix the apple and sugar in the microwave safe glass bowl. Select category and weight, then press start.",
+    "When beeps, mix well and press start."
+   ],
+   "why": "Your manual prints the steps for bread pudding under this dish by mistake. These steps come from LG's recipe book for the sister model MJ2886BWUM (page 81)."
+  },
+  "tips": [
+   "LG lists only apple and sugar, so this comes out as soft, sweet stewed apple. For a real custard, stir it into ready custard afterwards."
+  ]
+ },
+ "CF17": {
+  "plain": "Dhokla, a soft steamed gram flour cake"
+ },
+ "CF18": {
+  "plain": "Beaten rice (aval) upma"
+ },
+ "CF19": {
+  "plain": "Upma",
+  "tips": [
+   "You also need a little urad dal for the tempering."
+  ]
+ },
+ "CF20": {
+  "plain": "Thin savoury gram flour (kadalamavu) pancake",
+  "steps": {
+   "now": [
+    "Mix the besan, salt, chilli powder, garam masala, haldi, coriander leaves and green chillies in a bowl. Add the water a little at a time to make a smooth batter.",
+    "Grease the tawa with 2 or 3 drops of oil. Keep it on the high rack inside the microwave. Select category and press start.",
+    "When beeps, pour about half a cup (100 ml) of batter on the tawa, spread it into a circle and press start.",
+    "When beeps, brush a little oil on top, turn the cheela over and press start.",
+    "Serve hot with tomato ketchup or mint chutney."
+   ],
+   "why": "Your manual prints the steps for dhokla under this dish by mistake. These steps come from LG's recipe book for the sister model MJ2886BWUM (page 82)."
+  },
+  "heats_first": "tawa"
+ },
+ "CF21": {
+  "plain": "Grilled vegetable sandwich"
+ },
+ "CF22": {
+  "plain": "Grilled paneer sandwich"
+ },
+ "CF23": {
+  "plain": "Toast with spiced potato and vegetables",
+  "tips": [
+   "You also need red chilli powder, garam masala and grated cheese."
+  ]
+ },
+ "CF24": {
+  "plain": "Soft gram flour rolls with coconut"
+ },
+ "CF25": {
+  "plain": "Toast with paneer and honey",
+  "tips": [
+   "You also need a little honey."
+  ]
+ },
+ "bA1": {
+  "plain": "Brownie (no egg)",
+  "heats_first": "empty"
+ },
+ "bA2": {
+  "plain": "Small cup cakes",
+  "heats_first": "empty",
+  "tips": [
+   "The muffin tray must be small enough to turn round without touching the walls."
+  ]
+ },
+ "bA3": {
+  "plain": "Thin rolled cake with jam (no egg)",
+  "heats_first": "empty",
+  "tips": [
+   "LG's recipe stops at baking. While the cake is still warm, spread the jam and roll it up with the help of the butter paper.",
+   "The 'tray' in the steps is the tawa."
+  ]
+ },
+ "bA4": {
+  "plain": "Carrot cake",
+  "heats_first": "empty"
+ },
+ "bA5": {
+  "plain": "Chocolate cake",
+  "heats_first": "empty"
+ },
+ "bA6": {
+  "plain": "Cumin (jeerakam) biscuits",
+  "heats_first": "empty"
+ },
+ "bA7": {
+  "plain": "Butter biscuits with cashew",
+  "heats_first": "empty",
+  "fixes": [
+   {
+    "was": ", \"When beeps, place the tawa, then press start.\"",
+    "now": "",
+    "why": "Your manual repeats the 'place the tawa' step. The tawa is already inside, so the repeat is left out."
+   }
+  ]
+ },
+ "bA8": {
+  "plain": "Spicy savoury biscuits",
+  "heats_first": "empty"
+ },
+ "bA9": {
+  "plain": "Sponge cake squares in chocolate and coconut",
+  "heats_first": "empty",
+  "tips": [
+   "For the chocolate dip: take the hot tin and the rack out first. Then START on its own warms the bowl for 30 seconds on high power.",
+   "LG also uses a little cornflour in the dip, which its list leaves out."
+  ]
+ },
+ "bA10": {
+  "plain": "Doughnuts",
+  "heats_first": "empty"
+ },
+ "bA11": {
+  "plain": "Whole wheat cookies",
+  "heats_first": "empty"
+ },
+ "bA12": {
+  "plain": "Apple cup cakes",
+  "heats_first": "empty",
+  "tips": [
+   "The muffin tray must be small enough to turn round without touching the walls."
+  ]
+ },
+ "bA13": {
+  "plain": "Crisp cheese sticks",
+  "heats_first": "empty",
+  "tips": [
+   "Put the twists on the tawa. LG's first step says cake tin, but its top line and last step use the tawa."
+  ]
+ },
+ "bA14": {
+  "plain": "Vanilla cake (plain sponge)",
+  "heats_first": "empty"
+ },
+ "bA15": {
+  "plain": "Chocolate cookies",
+  "heats_first": "empty"
+ },
+ "UC1": {
+  "plain": "Keeps cooked food warm",
+  "mend": [
+   [
+    "Any cooked food with cover (Rice, Dal, Subzi, Halwa, Upma etc.) Select",
+    "Put the cooked food (rice, dal, vegetables, upma and so on) in a microwave safe bowl and cover it. Select"
+   ]
+  ]
+ },
+ "UC2": {
+  "plain": "Thaws frozen vegetables",
+  "mend": [
+   [
+    "\"Veg - (Paneer, Green Peas, Corn etc.)\", \"Take in",
+    "\"For frozen paneer, green peas, corn and other vegetables: take them in"
+   ]
+  ]
+ },
+ "UC3": {
+  "plain": "Thaws frozen meat, chicken or fish",
+  "mend": [
+   [
+    "\"Non-Veg - (Chicken, Mutton etc.)\", \"Take in",
+    "\"For frozen chicken, mutton, fish and other meat: take it in"
+   ]
+  ]
+ },
+ "UC4": {
+  "plain": "Makes soft biscuits, papad and snacks crisp again",
+  "mend": [
+   [
+    "\"Namkin, Biscuits, Bhujia, Papad and Wafers etc.\", \"In Microwave safe bowl add the food to be dehumidified.",
+    "\"Put the soft biscuits, bhujia, papad, chips or other snacks in a microwave safe bowl."
+   ]
+  ]
+ },
+ "UC5": {
+  "plain": "Helps clean an empty glass bowl, or the empty oven",
+  "tips": [
+   "LG made this program for an empty bowl or an empty oven. In ordinary Micro cooking, never run the microwave empty."
+  ],
+  "mend": [
+   [
+    "Aid in disinfecting Microwave safe glass utensils - Keep the empty utensil and select category, then press start.",
+    "To help disinfect a glass bowl: keep the clean, empty glass bowl inside. Select category, then press start."
+   ],
+   [
+    "Aid in cleaning the cavity- Keep the cavity empty. Select category and press start. When time ends (beeps), clean the cavity with damp cloth.",
+    "To help clean the oven instead: keep it empty. Select category and press start. When it ends, wipe the inside with a damp cloth."
+   ]
+  ]
+ },
+ "UC6": {
+  "plain": "Bakes a plain pizza base",
+  "heats_first": "empty"
+ },
+ "UC7": {
+  "plain": "Warms yeast dough so it rises"
+ },
+ "UC8": {
+  "plain": "Boils whole potatoes",
+  "mend": [
+   [
+    "Take potatoes and pierce with fork or knife from all side and keep in a microwave on a glass tray. And press start.",
+    "Pierce the potatoes on all sides with a fork or knife. Keep them on the glass tray. Select category and press start."
+   ]
+  ]
+ },
+ "UC9": {
+  "plain": "Warms lemons so they give more juice"
+ },
+ "UC10": {
+  "plain": "Warms garlic so it peels easily"
+ },
+ "UC11": {
+  "plain": "Warms onions so they cut without tears"
+ },
+ "UC12": {
+  "plain": "Roasts nuts"
+ },
+ "SL1": {
+  "plain": "Steams the oven to loosen dirt"
+ }
+}

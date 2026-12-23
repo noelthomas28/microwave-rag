@@ -4,63 +4,63 @@ RAG + OpenAI + FAISS + BM25 (hybrid retrieval)
 
 Author: Noel Thomas
 
-Purpose:
-- Load appliance manuals from PDF (tracking document + page for every chunk)
-- Build a vector database (FAISS) AND a keyword index (BM25) over the manuals
-- Retrieve relevant manual sections using hybrid search
-- Answer user questions about appliance operation, with citations
+How a question is answered:
+1. Understand it, using the last few messages. ("It beeped, what now?" needs them.)
+2. If a checked answer exists (a ready answer, a menu code, a list of codes), show it as it is.
+3. Otherwise look up the facts, write an answer, think of what the reader would ask next and
+   look for mistakes, look those things up too, and write it again until nothing is left.
+4. Check every code, button, temperature, power level and time against the facts before showing it.
+
+The facts are data/codes.json, data/knowledge.json, data/answers.md and the manual's own pages.
 """
 
+import json
+import math
 import os
-from pathlib import Path
 import pickle
 import re
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import faiss
 import numpy as np
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import OpenAI, OpenAIError
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 from rank_bm25 import BM25Okapi
+
+import codes
+import facts
+from manual_text import BUTTONS, CATEGORY_NAMES, page_text
 
 # ============================================================
 # CONFIGURATION
 # ============================================================
 
+EMBEDDING_MODEL = "text-embedding-3-small"
+# OpenAI switches old models off, and the app stops answering when it does (gpt-4o-mini:
+# 14 January 2027). Current shutdown dates: https://developers.openai.com/api/docs/deprecations
+ANSWER_MODEL = "gpt-6.1-terra"  # writes the answers
+SMALL_MODEL = "gpt-6-luna"      # quick helper steps, about a tenth of the price
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
-PAGE_STITCH_OVERLAP = 150  # chars of prior page carried forward so cross-page procedures aren't lost
-EMBEDDING_MODEL = "text-embedding-3-small"
-LLM_MODEL = "gpt-4o-mini"
 EMBED_BATCH_SIZE = 100
-RETRIEVAL_K = 8            # final number of chunks sent to the LLM (raised from 6 so
-                            # multi-example synthesis, e.g. rotisserie install + several
-                            # recipes, has room to bring in more than one supporting chunk)
-CANDIDATE_K = 20           # how many candidates each retriever pulls before fusion
-RRF_K = 60                 # standard Reciprocal Rank Fusion smoothing constant
+RETRIEVAL_K = 8                 # passages looked up for the question itself
+NEXT_K = 3                      # and for each question the reader would ask next
+CANDIDATE_K = 20                # how many candidates each retriever pulls before fusion
+RRF_K = 60                      # standard Reciprocal Rank Fusion smoothing constant
+MAX_ROUNDS = 3                  # drafts of one answer, at most
+TIME_LIMIT = 20                 # seconds after which it stops adding, and only corrects mistakes
 
-# A small, always-included reference block listing what modes/accessories this
-# appliance actually has. This is what lets the LLM recommend a real alternative
-# ("try Grill or Charcoal/Indian Cuisine instead") rather than just refusing.
-CAPABILITIES_QUERY = (
-    "cooking mode list: grill convection combination auto cook healthy heart "
-    "diet fry charcoal indian cuisine roti basket ghee steam clean rotisserie"
-)
-CAPABILITIES_K = 5
-
-# Generic words to ignore when checking whether the user's actual subject
-# (e.g. "smoking") shows up anywhere in what was retrieved.
-STOPWORDS = {
-    "how", "do", "does", "i", "use", "the", "a", "an", "to", "for", "of", "on",
-    "in", "is", "are", "can", "what", "my", "with", "and", "or", "it", "this",
-    "that", "perform", "operation", "function", "mode", "microwave", "oven",
-}
-
-DATA_DIR = Path("data")
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 INDEX_FILE = DATA_DIR / "faiss_index.bin"
 CHUNKS_FILE = DATA_DIR / "chunks.pkl"
+MANUAL_FILE = DATA_DIR / "LG Microwave Owner's Manual.pdf"
+MANUAL_PAGES = [*range(4, 26), *range(282, 292)]  # the pages between are recipes: codes.json has them
 
 # ============================================================
 # LOAD ENVIRONMENT VARIABLES
@@ -82,85 +82,32 @@ def get_secret(name):
 
 
 client = OpenAI(api_key=get_secret("OPENAI_API_KEY"))
+# The library loads these parts on first use. Doing that inside parallel calls can hang, so load them now.
+client.chat.completions, client.embeddings, client.audio.transcriptions  # noqa: B018
 
 # ============================================================
-# READ PDF FILES (per-page, with metadata)
+# PASSAGES: everything an answer can be looked up in
 # ============================================================
+# Every passage is {"doc", "page", "text", "kind"}; recipes also carry "code", facts and ready answers "id".
 
-def load_pdfs():
-    """
-    Load all PDF manuals in the data directory.
+def manual_passages():
+    """The manual's own pages on using, cleaning and repairing the oven, in pieces."""
+    splitter = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP,
+                                              separators=["\n\n", "\n", ". ", " "])
+    pages = PdfReader(MANUAL_FILE).pages
+    return [{"doc": codes.MANUAL, "page": n, "kind": "manual", "text": piece.strip()}
+            for n in MANUAL_PAGES
+            for piece in splitter.split_text(page_text(pages[n - 1]).replace("Cuisinel", "Cuisine"))]
 
-    Returns a list of page records:
-        [{"doc": "LG Microwave Owner's Manual.pdf", "page": 15, "text": "..."}, ...]
 
-    Keeping this per-page (instead of one giant concatenated string) is what
-    lets every downstream chunk carry accurate document + page metadata.
-    """
-    pdf_files = sorted(DATA_DIR.glob("*.pdf"))
-
-    if not pdf_files:
-        raise FileNotFoundError("No PDF files found in the data directory.")
-
-    pages = []
-
-    for pdf_file in pdf_files:
-        print(f"Loading {pdf_file.name}...")
-        reader = PdfReader(pdf_file)
-        for page_num, page in enumerate(reader.pages, start=1):
-            page_text = page.extract_text() or ""
-            pages.append({
-                "doc": pdf_file.name,
-                "page": page_num,
-                "text": page_text,
-            })
-
-    return pages
+def checked_passages():
+    """Recipes, facts and ready answers. These come from files in the project, so no PDF is needed."""
+    ready = [{"doc": "Checked answer in this app", "page": "(ready answer)", "kind": "ready", "id": a["id"],
+              "text": f"{a['title']}\n{facts.answer_text(a['id'])}"} for a in facts.ANSWERS["en"].values()]
+    return [*map(codes.as_source, codes.RECORDS), *map(facts.as_source, facts.FACTS.values()), *ready]
 
 # ============================================================
-# CHUNKING (per document, page-aware, with cross-page overlap)
-# ============================================================
-
-def create_chunks(pages):
-    """
-    Splits page text into chunks while keeping {doc, page} metadata attached
-    to every chunk.
-
-    To avoid losing procedures that span a page break, each page's text is
-    prefixed with the tail end of the previous page (same document only)
-    before splitting. The chunk is still tagged with the *current* page,
-    since that's where most of its content lives.
-    """
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=CHUNK_SIZE,
-        chunk_overlap=CHUNK_OVERLAP,
-        separators=["\n\n", "\n", ". ", " "],
-    )
-
-    chunks = []
-    prev_doc = None
-    prev_tail = ""
-
-    for record in pages:
-        doc, page, text = record["doc"], record["page"], record["text"]
-
-        if doc != prev_doc:
-            prev_tail = ""  # don't leak context across different manuals
-
-        stitched_text = f"{prev_tail}\n{text}" if prev_tail else text
-
-        for piece in splitter.split_text(stitched_text):
-            piece = piece.strip()
-            if piece:
-                chunks.append({"doc": doc, "page": page, "text": piece})
-
-        prev_tail = text[-PAGE_STITCH_OVERLAP:] if text else ""
-        prev_doc = doc
-
-    return chunks
-
-# ============================================================
-# EMBEDDINGS (batched)
+# EMBEDDINGS (batched), VECTOR DATABASE, KEYWORD INDEX
 # ============================================================
 
 def create_embeddings(chunks):
@@ -169,305 +116,744 @@ def create_embeddings(chunks):
     embeddings = []
 
     for i in range(0, len(texts), EMBED_BATCH_SIZE):
-        batch = texts[i:i + EMBED_BATCH_SIZE]
-        response = client.embeddings.create(model=EMBEDDING_MODEL, input=batch)
+        response = client.embeddings.create(model=EMBEDDING_MODEL, input=texts[i:i + EMBED_BATCH_SIZE])
         embeddings.extend([item.embedding for item in response.data])
         print(f"Embedded {min(i + EMBED_BATCH_SIZE, len(texts))}/{len(texts)} chunks")
 
     return embeddings
 
-# ============================================================
-# VECTOR DATABASE
-# ============================================================
 
 def build_faiss_index(embeddings):
-    dimension = len(embeddings[0])
-    index = faiss.IndexFlatL2(dimension)
+    index = faiss.IndexFlatL2(len(embeddings[0]))
     index.add(np.array(embeddings).astype("float32"))
     return index
 
-# ============================================================
-# KEYWORD INDEX (BM25)
-# ============================================================
 
 def _tokenize(text):
     return re.findall(r"[a-z0-9]+", text.lower())
 
+
 def build_bm25_index(chunks):
-    tokenized_corpus = [_tokenize(c["text"]) for c in chunks]
-    return BM25Okapi(tokenized_corpus)
-
-# ============================================================
-# LIGHTWEIGHT FEATURE-EXISTENCE CHECK
-# ============================================================
-
-def extract_key_terms(query):
-    """Pulls out the likely 'subject' words from a question, e.g. 'smoking'
-    out of 'how do I perform the smoking operation?'. This is intentionally
-    simple (stopword removal, no NLP model) — it's a heuristic, not a source
-    of truth."""
-    words = _tokenize(query)
-    return [w for w in words if w not in STOPWORDS and len(w) > 3]
-
-
-def check_feature_coverage(key_terms, retrieved_chunk_texts):
-    """
-    Returns True (flag as likely unsupported) unless at least one retrieved
-    chunk contains ALL of the query's key terms together.
-
-    This is stricter than checking the pooled context as a whole: a common
-    word like "fruit" showing up in some unrelated recipe chunk shouldn't be
-    enough to "clear" a query about fruit dehydration if no chunk actually
-    connects "dehydrate" and "fruit" in the same place. Requiring co-occurrence
-    within a single chunk catches that gap.
-
-    For single-term queries (the common case — "smoking", "rotisserie") this
-    behaves the same as before: is the term present anywhere.
-    """
-    if not key_terms:
-        return False
-
-    for chunk_text in retrieved_chunk_texts:
-        chunk_lower = chunk_text.lower()
-        stems = [term[:5] for term in key_terms]
-        if all(stem in chunk_lower for stem in stems):
-            return False
-
-    return True
-
-# ============================================================
-# QUERY EMBEDDING
-# ============================================================
-
-def get_query_embedding(query):
-    response = client.embeddings.create(model=EMBEDDING_MODEL, input=query)
-    return response.data[0].embedding
-
-# ============================================================
-# HYBRID RETRIEVAL (FAISS + BM25, fused with Reciprocal Rank Fusion)
-# ============================================================
-
-def retrieve_chunks(query, chunks, faiss_index, bm25_index, k=RETRIEVAL_K):
-    # --- Vector search ---
-    query_embedding = get_query_embedding(query)
-    query_vector = np.array([query_embedding]).astype("float32")
-    _, faiss_indices = faiss_index.search(query_vector, min(CANDIDATE_K, len(chunks)))
-    vector_ranking = [int(i) for i in faiss_indices[0] if i != -1]
-
-    # --- Keyword search ---
-    bm25_scores = bm25_index.get_scores(_tokenize(query))
-    keyword_ranking = list(np.argsort(bm25_scores)[::-1][:CANDIDATE_K])
-
-    # --- Reciprocal Rank Fusion ---
-    fused_scores = {}
-    for rank, idx in enumerate(vector_ranking):
-        fused_scores[idx] = fused_scores.get(idx, 0) + 1 / (RRF_K + rank)
-    for rank, idx in enumerate(keyword_ranking):
-        fused_scores[idx] = fused_scores.get(idx, 0) + 1 / (RRF_K + rank)
-
-    top_indices = sorted(fused_scores, key=fused_scores.get, reverse=True)[:k]
-
-    return [chunks[i] for i in top_indices]
-
-# ============================================================
-# LLM REASONING
-# ============================================================
-
-def _format_context(retrieved):
-    blocks = [f"[Source: {c['doc']}, Page {c['page']}]\n{c['text']}" for c in retrieved]
-    return "\n\n---\n\n".join(blocks)
-
-
-def answer_question(query, chunks, faiss_index, bm25_index, detail_level="normal"):
-    retrieval_k = RETRIEVAL_K + 4 if detail_level == "detailed" else RETRIEVAL_K
-    retrieved = retrieve_chunks(query, chunks, faiss_index, bm25_index, k=retrieval_k)
-
-    # Always pull a small reference block naming the appliance's actual modes/
-    # accessories, deduplicated against the main retrieval. This is what lets
-    # the model recommend a *real* alternative when the asked-about feature
-    # doesn't exist, instead of just refusing.
-    capability_chunks = retrieve_chunks(
-        CAPABILITIES_QUERY, chunks, faiss_index, bm25_index, k=CAPABILITIES_K
-    )
-    seen = {(c["doc"], c["page"], c["text"]) for c in retrieved}
-    capability_chunks = [
-        c for c in capability_chunks if (c["doc"], c["page"], c["text"]) not in seen
-    ]
-
-    manual_context = _format_context(retrieved)
-    capabilities_context = _format_context(capability_chunks) if capability_chunks else "(none)"
-
-    key_terms = extract_key_terms(query)
-    all_retrieved_texts = [c["text"] for c in retrieved] + [c["text"] for c in capability_chunks]
-    likely_unsupported = check_feature_coverage(key_terms, all_retrieved_texts)
-
-    if likely_unsupported:
-        feature_guidance = f"""
-FEATURE-EXISTENCE WARNING:
-No single retrieved excerpt below contains all of the question's key subject terms
-({", ".join(key_terms)}) together. Individual terms may appear elsewhere out of context
-(e.g. a generic ingredient mentioned in an unrelated recipe) — that does NOT count as
-support. This is a strong signal the appliance does NOT have this specific feature — do
-not invent, infer, or approximate a procedure for it just because it sounds plausible,
-and do not stretch an unrelated feature to cover it just because the terminology sounds
-similar.
-
-Instead:
-1. Clearly and directly state that this feature is not available on this microwave,
-   based on the manual.
-2. Recommend the closest available mode(s) from the AVAILABLE MODES REFERENCE (for
-   example Grill or Charcoal/Indian Cuisine, whichever is genuinely closest), and give
-   their real step-by-step operating instructions using the manual content provided.
-"""
-    else:
-        feature_guidance = """
-The question's subject appears to be covered somewhere in the manual context below.
-Answer normally, following the synthesis guidance above.
-"""
-
-    if detail_level == "detailed":
-        thoroughness_guidance = (
-            "The reader explicitly asked for MORE DETAIL than a normal answer. Give a "
-            "thorough, in-depth answer: include every relevant step, setting, tip, and "
-            "safety note found in the manual context below, even ones that seem minor. "
-            "Do not summarize or shorten. Use bullet points or numbered steps to keep it "
-            "organized and easy to follow despite the extra length."
-        )
-    else:
-        thoroughness_guidance = (
-            "Be thorough and complete rather than brief — don't sacrifice helpful detail "
-            "for the sake of brevity. Use bullet points or numbered steps to keep longer "
-            "answers organized and easy to follow."
-        )
-
-    prompt = f"""
-You are an expert LG appliance assistant.
-
-Answer ONLY using the information provided in the MANUAL CONTEXT and AVAILABLE MODES
-REFERENCE below. Never rely on outside/general knowledge about microwaves.
-
-SYNTHESIZING GENERAL PROCEDURES:
-Some features (e.g. accessories like the rotisserie) don't have one single "how to" section
-— instead they're described once in a general installation/setup section, and then referenced
-again inside several individual recipes that each restate part of the procedure. When you see
-this pattern, combine the setup/installation steps with the operating steps that repeat across
-those recipes (e.g. "assemble," "insert into the oven," "select category and press start")
-into ONE general step-by-step procedure. Do NOT pull recipe-specific ingredients, quantities,
-or seasonings into that general procedure — only include steps about operating the appliance
-itself.
-
-HANDLING MULTIPLE VALID METHODS:
-Sometimes a question (e.g. "what's the best way to cook chicken?") could be answered by
-several different recipes that use genuinely different equipment or techniques (for example,
-one recipe uses the rotisserie, another uses a tawa on a rack). These are NOT the same feature
-described in multiple places — they are separate, mutually exclusive methods. Do not merge
-their steps into a single linear numbered procedure, since that misleadingly implies they're
-sequential parts of one process. Instead, present each distinct method as its own clearly
-labeled option (e.g. "Option A — Using the Rotisserie:" / "Option B — Using a Tawa:"), each
-with its own short step list, so the reader can pick one.
-
-{feature_guidance}
-
-{thoroughness_guidance}
-
-Mention any safety warnings. Cite the source document and page
-number for each key fact, using the [Source: ..., Page ...] labels provided in the context.
-
-MANUAL CONTEXT:
-
-{manual_context}
-
-AVAILABLE MODES REFERENCE:
-
-{capabilities_context}
-
-QUESTION:
-
-{query}
-"""
-
-    response = client.chat.completions.create(
-        model=LLM_MODEL,
-        messages=[{"role": "user", "content": prompt}],
-    )
-
-    return {
-        "answer": response.choices[0].message.content,
-        "sources": retrieved,
-    }
-
-# ============================================================
-# VOICE I/O (speech-to-text and text-to-speech)
-# ============================================================
-
-TRANSCRIPTION_MODEL = "whisper-1"
-TTS_MODEL = "tts-1"
-TTS_VOICE = "alloy"
-
-
-def transcribe_audio(audio_file):
-    """Transcribes a recorded question. `audio_file` is any file-like object
-    the OpenAI SDK accepts (e.g. what st.audio_input returns)."""
-    response = client.audio.transcriptions.create(model=TRANSCRIPTION_MODEL, file=audio_file)
-    return response.text
-
-
-def synthesize_speech(text):
-    """Returns MP3 bytes of `text` read aloud, for read-along answers."""
-    response = client.audio.speech.create(model=TTS_MODEL, voice=TTS_VOICE, input=text)
-    return response.content
+    return BM25Okapi([_tokenize(c["text"]) for c in chunks])
 
 # ============================================================
 # INDEX BUILD / LOAD
 # ============================================================
 
 def load_or_build_index():
-    cache_is_valid = False
-
+    """
+    Loads the saved index and brings it up to date: any recipe, fact or ready answer that was
+    changed since is embedded again. The manual's pages come from the PDF, which is only on the
+    computer where the index is built; elsewhere the saved copies are used.
+    """
+    saved, vectors = [], None
     if INDEX_FILE.exists() and CHUNKS_FILE.exists():
-        print("Found existing index files, checking compatibility...")
         with open(CHUNKS_FILE, "rb") as f:
-            chunks = pickle.load(f)
-
-        # The chunk schema changed from plain strings to {"doc","page","text"}
-        # dicts. If an old-format cache is loaded, every downstream function
-        # that does c["text"] / c["doc"] will crash with a cryptic TypeError.
-        # Detect that up front and rebuild instead of failing.
-        if chunks and isinstance(chunks[0], dict) and "text" in chunks[0]:
-            cache_is_valid = True
+            saved = pickle.load(f)
+        if saved and isinstance(saved[0], dict) and "kind" in saved[0]:
+            saved_index = faiss.read_index(str(INDEX_FILE))
+            vectors = saved_index.reconstruct_n(0, saved_index.ntotal)
         else:
-            print(
-                "Cached chunks.pkl is in an old/incompatible format "
-                "(expected dicts with 'doc'/'page'/'text'). Rebuilding index..."
-            )
+            saved = []  # made by an older version of this app
 
-    if cache_is_valid:
-        print("Loading existing FAISS index...")
-        faiss_index = faiss.read_index(str(INDEX_FILE))
-    else:
-        print("Building index from scratch...")
+    pages = manual_passages() if MANUAL_FILE.exists() else [c for c in saved if "id" not in c and "code" not in c]
+    chunks = checked_passages() + pages
+    if saved == chunks:
+        return saved_index, build_bm25_index(chunks), chunks
 
-        pages = load_pdfs()
-        chunks = create_chunks(pages)
-        print(f"Created {len(chunks)} chunks")
-
-        embeddings = create_embeddings(chunks)
-        faiss_index = build_faiss_index(embeddings)
-
+    print("Updating the index...")
+    known = {c["text"]: vectors[i] for i, c in enumerate(saved)}
+    new = [c for c in chunks if c["text"] not in known]
+    if new:
+        try:
+            known.update(zip((c["text"] for c in new), create_embeddings(new)))
+        except OpenAIError as error:
+            if not saved:
+                raise
+            print(f"Index not updated, so the last one is used: {error}")      # no credit, or OpenAI is down: the app must still open
+            return saved_index, build_bm25_index(saved), saved
+    faiss_index = build_faiss_index([known[c["text"]] for c in chunks])
+    try:
         faiss.write_index(faiss_index, str(INDEX_FILE))
         with open(CHUNKS_FILE, "wb") as f:
             pickle.dump(chunks, f)
+    except OSError as error:  # a read-only disk: the index still works, it just isn't kept
+        print(f"Index not saved: {error}")
+    return faiss_index, build_bm25_index(chunks), chunks
 
-        print("Index saved successfully.")
+# ============================================================
+# HYBRID RETRIEVAL (FAISS + BM25, fused with Reciprocal Rank Fusion)
+# ============================================================
 
-    bm25_index = build_bm25_index(chunks)  # cheap to rebuild, not persisted
-    return faiss_index, bm25_index, chunks
+def retrieve_many(queries, chunks, faiss_index, bm25_index, k=RETRIEVAL_K, next_k=NEXT_K):
+    """The best passages for the first query, then for each of the others, without repeats."""
+    response = client.embeddings.create(model=EMBEDDING_MODEL, input=queries)
+    vectors = np.array([item.embedding for item in response.data]).astype("float32")
+    _, vector_hits = faiss_index.search(vectors, min(CANDIDATE_K, len(chunks)))
+
+    found = {}
+    for n, query in enumerate(queries):
+        keyword_ranking = np.argsort(bm25_index.get_scores(_tokenize(query)))[::-1][:CANDIDATE_K]
+        fused_scores = {}
+        for ranking in ([int(i) for i in vector_hits[n] if i != -1], [int(i) for i in keyword_ranking]):
+            for rank, idx in enumerate(ranking):
+                fused_scores[idx] = fused_scores.get(idx, 0) + 1 / (RRF_K + rank)
+        for idx in sorted(fused_scores, key=fused_scores.get, reverse=True)[:next_k if n else k]:
+            found.setdefault(idx, chunks[idx])
+    return list(found.values())
+
+
+def retrieve_chunks(query, chunks, faiss_index, bm25_index, k=RETRIEVAL_K):
+    return retrieve_many([query], chunks, faiss_index, bm25_index, k)
+
+# ============================================================
+# ASKING THE MODELS
+# ============================================================
+
+def ask(model, system, user, fields, timeout=45):
+    """One question to a model. `fields` describes the JSON it must return."""
+    def schema(shape):
+        if isinstance(shape, list):
+            return {"type": "array", "items": schema(shape[0])}
+        if isinstance(shape, dict):
+            return {"type": "object", "properties": {k: schema(v) for k, v in shape.items()},
+                    "required": list(shape), "additionalProperties": False}
+        if isinstance(shape, tuple):
+            return {"type": "string", "enum": list(shape)}
+        return {"type": {str: "string", int: "integer"}[shape]}
+
+    response = client.chat.completions.create(
+        model=model, reasoning_effort="low", timeout=timeout,
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        response_format={"type": "json_schema", "json_schema": {"name": "result", "strict": True, "schema": schema(fields)}},
+    )
+    text = response.choices[0].message.content
+    if not text:      # when there is nothing to report, a model sometimes sends no text at all
+        return {name: [] if isinstance(kind, list) else kind[0] if isinstance(kind, tuple) else kind() for name, kind in fields.items()}
+    return json.loads(text)
+
+# ============================================================
+# STEP 1: UNDERSTAND THE QUESTION
+# ============================================================
+
+READERS = ("two older home cooks in Kerala, India, who use an LG microwave (MJ2887 family). They are not technical, "
+           "English is not their first language, and they are standing in front of the microwave")
+
+UNDERSTAND = f"""You read questions from {READERS}. Decide what they need. They may write in English, Malayalam, or Malayalam in English letters, and voice typing may garble codes: "see each one" is CH1, "see each ten" is CH10, "be a fourteen" is bA14.
+
+Return:
+- question: their question as one complete question in plain English. Use the conversation to fill in what "it" or "that" means, and which dish or code they are cooking. If they only tell you about a problem ("cake is wet inside"), ask what to do about it, not why it happened. If they say which step they are at, put that in.
+- kind:
+  "ready" if one of the READY ANSWERS below answers the question. Put its id in ready.
+  "card" if they want to cook a dish that is in the CODES below, or ask what a code does. Put the code in codes. If several dishes could fit (for example "chicken curry"), put up to 6 codes, the best first.
+  "list" if they ask for all the codes of one group, or what they can cook from it. Put its letters in group.
+  "chat" for greetings, thanks, or something that has nothing to do with the microwave, cooking or food. Write one short, friendly sentence in reply, saying that you can help with their microwave.
+  "beep" if it beeped, or they ask what to do at a beep or what the next step is, and you know the code they are cooking with. Put the code in codes. Take it from the conversation if they don't name it. If you can't tell the code, choose "ready" with the id beeps.
+  "other" for everything else: any other question about a recipe or in the middle of one, a change to a recipe, a comparison, a dish that has no code. Put the codes it is about in codes, if any, and the id of the ready answer that comes nearest in ready, if any.
+  Prefer "ready" to "card" when both fit, but a dish that has its own code ("appam", "sambar") is always "card", never the ready answer kerala-dishes. If they ask for something more exact than the ready answer or the recipe tells them, choose "other".
+- weight: the weight, number of pieces or cups they said, with its unit, or "".
+- next: the 3 questions they would most likely ask next, after reading the answer, while doing it.
+Leave fields that don't apply empty."""
+
+
+FITS = f"""A question from {READERS}, and a stored answer that may or may not contain what they want to know. Its parts are numbered: [1], [2] and so on.
+
+general: do they need the whole answer?
+- "yes" if they ask how to make the one dish that it is about, or in general about the main thing it explains ("bake cake", "how to smoke chicken", "cake without eggs").
+- "no" if they ask about one thing in it: how long, how much, a certain weight, one ingredient, one food or dish out of several, one kind of bowl, one button, one problem, one situation. Also if they want to change something in a recipe.
+
+says_it: does the stored answer itself tell them what they want to know?
+- "yes" if one or two of its parts tell them that, even in other words or in a single line, so that nothing has to be worked out, guessed or added. A part that says that there is no code for it, that it can't be done, or that it is not known, tells them too.
+- "no" if it only mentions the same food, dish or button. A recipe that uses butter does not say whether butter can replace oil. A recipe for 300 g does not say how to cook 1 kg.
+
+parts: if says_it is "yes", the numbers of those parts, the one with the direct answer first. Usually 1 or 2. Otherwise none.
+missing: if says_it is "no", what the stored answer does not say, in a few words."""
+
+
+def _catalogue():
+    lines = ["READY ANSWERS (id: question. Also covers)"]
+    lines += [f"{a['id']}: {a['title']}" + (f" Also: {a['also']}." if a["also"] else "") for a in facts.ANSWERS["en"].values()]
+    lines.append("\nCODES")
+    for letters, group in codes.GROUPS.items():
+        records = [r for r in codes.RECORDS if codes.letters_of(r["code"]) == letters]
+        lines.append(f"[{letters}: {group}] " + "; ".join(f"{r['code']} {r['name']} = {r['plain']}" for r in records))
+    return "\n".join(lines)
+
+
+CATALOGUE = _catalogue()
+SIMPLE_WORDS = set("what is whats does do how i you use the a code codes for mean means about tell me explain cook make with program menu option number please to".split())
+
+
+MALAYALAM_LETTERS = re.compile(r"[\u0d00-\u0d7f]")
+BEEP_WORDS = set("it beep beeps beeped beeping now next when at each first second third after just has".split())
+# These codes have a ready answer that explains more than LG's recipe does.
+BETTER_THAN_CARD = {"CH1": "smoky-paneer", "bA14": "vanilla-cake", "bA5": "chocolate-cake", "bA1": "eggless-cake"}
+# And here is where to look for what a recipe leaves open: "how long does CH15 take?"
+MORE_ABOUT = {**BETTER_THAN_CARD, "CH15": "smoky-chicken", "CH10": "smoky-chicken", "CH2": "smoky-chicken"}
+ALWAYS_WHOLE = {"smoke-fire", "smoke-mystery"}      # these must be read from the beginning, whatever they ask
+# Each of these is about how to make one dish. The other ready answers settle several questions at once.
+ONE_DISH = {"smoky-paneer", "smoky-chicken", "charcoal-bowl", "vanilla-cake", "chocolate-cake", "eggless-cake", "plum-cake", "own-cake"}
+
+
+def _plain(text):
+    return re.sub(r"\W+", " ", text.lower()).strip()
+
+
+def quick_match(query, history=None):
+    """Questions that need no AI: a tapped question, one code, or a whole group of codes."""
+    plain = _plain(query)
+    for answer in [a for language in facts.ANSWERS.values() for a in language.values()]:
+        if plain == _plain(answer["title"]) and not (answer["id"] == "beeps" and history):      # which dish beeped? The conversation tells
+            return {"kind": "ready", "ready": answer["id"]}
+    if MALAYALAM_LETTERS.search(query):
+        return None
+    found, group = codes.find_codes(query), codes.find_group(query)
+    rest = set(re.sub(r"[^a-z0-9 ]+", " ", codes._CODE.sub(" ", query).lower()).split()) - SIMPLE_WORDS
+    if group == "CH":
+        return {"kind": "ready", "ready": "codes-ch"} if rest <= {"ch", "charcoal", "all", "are", "through", "till", "until", "and", "these", "different", "options"} else None
+    if group and len(rest) <= 4:
+        return {"kind": "list", "group": group}
+    if len(found) == 1 and "beep" in plain and rest <= BEEP_WORDS:
+        return {"kind": "beep", "codes": found}
+    if len(found) == 1 and not rest and not (history and plain == found[0].lower()):      # a bare code may answer our question
+        return {"kind": "card", "codes": found}
+    return None
+
+
+def understand(query, history=None):
+    blank = {"question": query, "kind": "other", "ready": "", "codes": [], "group": "", "weight": "", "next": [], "reply": "", "parts": []}
+    quick = quick_match(query, history)
+    if quick:
+        return {**blank, **quick}
+    talk = "\n\n".join(f"{'THEY ASKED' if m['role'] == 'user' else 'THE APP ANSWERED'}: {m['content'][:1500]}" for m in (history or [])[-4:])
+    result = ask(SMALL_MODEL, f"{UNDERSTAND}\n\n{CATALOGUE}", f"CONVERSATION SO FAR:\n{talk or '(none)'}\n\nTHEIR NEW QUESTION:\n{query}",
+                 {"question": str, "kind": ("ready", "card", "beep", "list", "chat", "other"), "ready": str, "codes": [str], "group": str,
+                  "weight": str, "next": [str], "reply": str}, timeout=30)
+    result["parts"] = []
+    result["codes"] = [c for c in dict.fromkeys([*codes.find_codes(result["question"]), *codes.find_codes(" ".join(result["codes"]))]) if c in codes.BY_CODE][:6]
+    if result["kind"] == "list" and result["group"] not in codes.GROUPS:      # several groups at once: "what do CH, IC and bA mean?"
+        result.update(kind="ready", ready="codes-all")
+    if (result["kind"] == "ready" and result["ready"] not in facts.ANSWERS["en"]) or (result["kind"] in ("card", "beep") and not result["codes"]):
+        result["kind"] = "other"
+    # Does the stored answer say what they ask? If not, does another one that comes near? (None stands for LG's own recipe.)
+    own, chosen = _ready_id(result), result["kind"] == "ready" or (result["kind"] == "card" and len(result["codes"]) == 1)
+    places = [own] if chosen else [result["ready"]] if result["kind"] == "other" and result["ready"] in facts.ANSWERS["en"] else []
+    if places and len(result["codes"]) == 1 and MORE_ABOUT.get(result["codes"][0]):
+        places.append(MORE_ABOUT[result["codes"][0]])
+    for place in dict.fromkeys(places):
+        show, result["parts"] = _fit(result, place)
+        if show == "parts" and place and len(result["codes"]) > 1:      # "CH10 or CH15?": a paragraph about one of them doesn't compare them
+            show, result["parts"] = "nothing", []
+        if chosen and place == own and show != "nothing":
+            return result
+        if show == "parts":
+            return {**result, "kind": "ready", "ready": place}
+    if places:
+        result["kind"] = "other"      # nothing stored says it. What is stored becomes one of the facts to work from.
+    return result
+
+
+def _to_show(ready_id, numbers):
+    """Which parts of a ready answer to show, or [] for all of it."""
+    parts = [n for n in dict.fromkeys(numbers) if 0 < n <= len(facts.parts(ready_id))]
+    nearly_all = len(facts.answer_text(ready_id, only=parts)) > 0.6 * len(facts.answer_text(ready_id))
+    return [] if ready_id in ALWAYS_WHOLE or nearly_all or parts == [1] else parts      # [1] is how the whole answer begins anyway
+
+
+def _ready_id(seen):
+    """The ready answer that this question opens, or None."""
+    if seen["kind"] == "card" and len(seen["codes"]) == 1:
+        return BETTER_THAN_CARD.get(seen["codes"][0])
+    return seen["ready"] if seen["kind"] == "ready" else None
+
+
+def _fit(seen, near):
+    """How much of the stored answer to show: ("all", []), ("parts", their numbers), or ("nothing", []) if it doesn't say what they ask."""
+    def words(text):
+        return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}|\d+", text.lower())} - {w.rstrip("s") for w in SIMPLE_WORDS}
+
+    ready, asked, small = facts.ANSWERS["en"].get(near), words(seen["question"]), words("can and are for microwave oven")
+    if near in ALWAYS_WHOLE or (ready and asked - small == words(ready["title"]) - small):
+        return "all", []
+    stored = facts.numbered(near) if ready else checked_answer(seen)["answer"]
+    found = ask(SMALL_MODEL, FITS, f"THEIR QUESTION: {seen['question']}\n\nSTORED ANSWER:\n{stored}",
+                {"general": ("yes", "no"), "says_it": ("yes", "no"), "parts": [int], "missing": str}, timeout=20)
+    one_thing = found["says_it"] == "yes" and len(found["parts"]) == 1 and found["parts"] != [1] and near not in ONE_DISH
+    if (found["general"] == "yes" and not one_thing) or (found["says_it"] == "no" and ready and asked - small <= words(f"{ready['title']} {ready['also']}")):
+        return "all", []
+    if found["says_it"] == "yes":
+        return "parts", _to_show(near, found["parts"]) if ready else []
+    print(f"NOT IN THE STORED ANSWER {near or seen['codes']}: {seen['question']} | {found['missing']}")
+    return "nothing", []
+
+# ============================================================
+# STEP 2: CHECKED ANSWERS, SHOWN AS THEY ARE
+# ============================================================
+
+def _column(record, weight):
+    """Which of the recipe's weights '300 g' means: '0.3 kg'."""
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(kg|g|cups?|ml|pcs|pieces)?", weight.lower())
+    if not m:
+        return None
+    amount = float(m[1]) / (1000 if m[2] == "g" else 1)
+    return next((c for c in record["columns"] if re.match(r"\d", c) and float(re.match(r"[\d.]+", c)[0]) == amount), None)
+
+
+def _titles(ids):
+    return [facts.ANSWERS["en"][i]["title"] for i in ids]
+
+
+def _about(text, sources):
+    """Of the sources of a ready answer, those that speak about the same things as this text."""
+    def words(t):
+        return set(_tokenize(t)) - SMALL_WORDS
+
+    shared = [len(words(text) & words(source["text"])) for source in sources]
+    return [source for source, n in zip(sources, shared) if n >= 0.4 * max(shared, default=0)]
+
+
+def _next_for(code):
+    ids = {"CH": ["smoky-chicken", "smoky-paneer"], "bA": ["cake-problems", "own-cake"], "UC": ["defrost", "reheat"], "br": ["racks", "empty"],
+           "SL": ["cleaning", "not-working"], "dd": ["tea-milk", "choose-code"], "PS": ["tea-milk", "choose-code"]}
+    return ([facts.IT_BEEPED.format(code=code)] if codes.beeps(codes.versions(code)[-1]) else []) + _titles(ids.get(codes.letters_of(code), ["choose-code", "racks"]))
+
+
+def checked_answer(seen):
+    """The stored answer for what was understood, or None if this question needs thinking.
+    With "malayalam" too, where that is stored as well."""
+    if seen["kind"] == "chat":
+        return {"answer": seen["reply"] or "I can help you with your microwave. What would you like to cook?", "sources": [],
+                "next": _titles(["codes-all", "smoky-paneer", "vanilla-cake"])}
+    if _ready_id(seen):
+        ready, parts = facts.ANSWERS["en"][_ready_id(seen)], seen.get("parts") or []
+        just_read = seen.get("before") in (facts.answer_text(ready["id"]), facts.answer_text(ready["id"], "ml"))
+        text = facts.answer_text(ready["id"], only=parts)
+        sources = facts.sources_for(ready["sources"])
+        return {"answer": text, "malayalam": facts.answer_text(ready["id"], "ml", parts), "sources": _about(text, sources) if parts else sources,
+                "next": _titles([*([ready["id"]] if parts and not just_read else []), *ready["next"]])[:3]}
+    if seen["kind"] == "list":
+        return {"answer": codes.group_list(seen["group"]), "malayalam": codes.group_list(seen["group"], "ml"), "sources": facts.sources_for(["code-letters"]),
+                "next": _titles(["choose-code", "codes-all", "beeps"])}
+    if seen["kind"] == "beep":
+        code = seen["codes"][0]
+        return {"answer": codes.at_the_beeps(code), "sources": facts.sources_for([code, "beeps-end"]), "next": [facts.USE_CODE.format(code=code), *_next_for(code)[1:]]}
+    if seen["kind"] == "card":
+        if len(seen["codes"]) == 1:
+            code = seen["codes"][0]
+            return {"answer": codes.cards(code, _column(codes.BY_CODE[code][0], seen["weight"])), "sources": facts.sources_for([code]), "next": _next_for(code)}
+        return {"answer": codes.several(seen["codes"]), "malayalam": codes.several(seen["codes"], "ml"),
+                "sources": facts.sources_for(seen["codes"]), "next": [facts.USE_CODE.format(code=code) for code in seen["codes"]]}
+    return None
+
+# ============================================================
+# STEP 3: THINK IT THROUGH
+# ============================================================
+
+BUTTON_NAMES = ["STOP/CLEAR", "START", "Micro", "Grill/Combi.", "Conv.", *BUTTONS]
+
+WRITER = f"""You write for {READERS}.
+
+Use ONLY the numbered FACTS. Never add a time, temperature, power level, weight, code or button that is not in them. Facts marked "our best guess" must be worded as "probably" or "we think".
+
+How to write:
+- Begin with the direct answer, in one or two short sentences, all of it in bold.
+- If they have to do something, give the steps, numbered, one action in each. Say when the food goes in: before START, or after the first beep. Name each beep in the step where it comes.
+- If the question needs no steps, give none. Never write out a whole recipe they did not ask for: put "How do I use CH10?" in "next" instead. Compare things in a small table.
+- Then answer what they would ask next about this, as short bold questions: what can go wrong, how to tell it is done, what to do if it is not. Only what matters here.
+- When a time is a range, tell them to set the shortest time first, look, and add a little more if needed.
+- Plain, simple English. Short sentences. Everyday words. Explain any Hindi kitchen word. Do not suggest Hindi.
+- Button names in bold, exactly like this: {", ".join(f"**{b}**" for b in BUTTON_NAMES)}. The dial is "the round dial". Codes in bold: **CH1**.
+- About 200 words at most, unless they asked for more detail.
+- Never mention "facts", "instructions", "excerpts", page numbers or sources. The app shows those itself.
+
+Safety always comes first:
+- START on its own is full microwave power. Never tell them to press it alone with a rack, tawa, tin or rod inside. To cook such food longer, use Grill/Combi., or Conv. for baking.
+- Metal never goes in with the Micro button. Real charcoal is never used indoors or in the microwave. If there is smoke: switch off, door closed.
+- Chicken and meat must be cooked right through.
+
+If "Our advice" covers what they asked, begin with that advice. Say "We think" once, not in every sentence. If nothing covers it, say so once in a few words ("LG doesn't say."), then give the most useful practical help the facts allow. Say nothing about anything else that is missing. Name what they asked that is not covered in "missing", otherwise leave it empty.
+For questions about an illness or a diet, say that their doctor should decide, then name the groups of dishes with less oil.
+Also return: "used", the numbers of the facts you used, and "next", up to 3 short questions they may want to ask after this, in their own words."""
+
+NEXT_QUESTIONS = f"""You are one of {READERS}. You asked a question and got an answer. You will now do exactly what it says.
+What would you still have to ask, to do it right and safely? List at most 3 questions, only ones that would stop you or make it go wrong. Do not list anything the answer already tells you, or that is only nice to know. Do not ask for the whole recipe of a dish: you can ask for that separately. If you can go ahead, or there is nothing to do, return an empty list."""
+
+MISTAKES = """You check an answer against the FACTS it was written from. List only real mistakes, each in one sentence that says how to correct it:
+- a step missing or in the wrong order (above all: does the food go in before START, or only after the first beep?)
+- a code, button, time, temperature, power level, weight or amount that differs from the facts
+- something the facts do not support, or a guess worded as certain
+- anything unsafe, such as pressing START alone or using Micro with metal inside
+- the question itself is not answered
+Do not list matters of style. If there are no mistakes, return an empty list."""
+
+CORE_FACTS = ["start-stop-time", "start-metal", "beeps-end"]  # needed in nearly every answer
+CODE_FACTS = ["program-time", "between-weights", "batches", "swap"]  # and in questions about a code
+
+
+def _numbered(found):
+    return "\n\n".join(f"[{i}] ({c['doc']}{', our best guess' if c['kind'] == 'guess' else ''}) {c['text']}" for i, c in enumerate(found, 1))
+
+
+def tidy(text):
+    """Bold inside bold shows stray stars: '**Use **CH1** now.**' becomes '**Use CH1 now.**'"""
+    lines = []
+    for line in text.strip().split("\n"):
+        parts, out, depth = line.split("**"), "", 0
+        for before, after in zip(parts, parts[1:]):
+            out += before
+            opens = out[-1:] in ("", " ", "(", "“", '"', "|") and after[:1] not in ("", " ")
+            out += "**" if depth == (0 if opens else 1) else ""
+            depth = depth + 1 if opens else max(0, depth - 1)
+        lines.append(out + parts[-1] + ("**" if depth else ""))
+    return "\n".join(lines)
+
+
+def think_it_through(seen, index, detailed=False, progress=lambda step: None):
+    """Draft, ask what the reader would ask next, look that up, look for mistakes, write again."""
+    started = time.monotonic()
+    chunks, faiss_index, bm25_index = index
+    question = seen["question"]
+    found = []
+
+    def add(passages):
+        new = [c for c in passages if c not in found]
+        found.extend(new)
+        return new
+
+    progress("look")
+    add([codes.as_source(record) for code in seen["codes"] for record in codes.versions(code)])
+    add([c for c in chunks if c.get("id") and c.get("id") == seen["ready"]])
+    add(facts.sources_for(CORE_FACTS + (CODE_FACTS if seen["codes"] else [])))
+    add(retrieve_many([question, *seen["next"][:3]], chunks, faiss_index, bm25_index))
+
+    notes = ""
+    for round_number in range(1, MAX_ROUNDS + 1):
+        progress("write" if round_number == 1 else "rewrite")
+        draft = ask(ANSWER_MODEL, WRITER, f"FACTS\n\n{_numbered(found)}\n\nTHEIR QUESTION: {question}\n"
+                    + (f"THEY HAVE JUST READ THIS, so don't repeat it:\n{seen['before'][:2500]}\n\n" if seen.get("before") else "")
+                    + f"THEY WILL PROBABLY ASK NEXT: {' '.join(seen['next'][:3]) or '(you decide)'}\n"
+                    + ("They asked for MORE DETAIL than usual: explain every step fully, up to 500 words.\n" if detailed else "") + notes,
+                    {"answer": str, "used": [int], "missing": str, "next": [str]})
+        if not draft["answer"].strip():
+            raise RuntimeError("The model sent an empty answer.")
+        draft["answer"] = tidy(draft["answer"])
+        wrong = check(draft["answer"], found, question)
+        if round_number == MAX_ROUNDS:
+            break
+
+        progress("next")
+        about = f"QUESTION: {question}\n\nANSWER:\n{draft['answer']}"
+        try:
+            with ThreadPoolExecutor(2) as pool:
+                asks = pool.submit(ask, SMALL_MODEL, NEXT_QUESTIONS, about, {"questions": [str]}, 20)
+                slips = pool.submit(ask, SMALL_MODEL, MISTAKES, f"FACTS\n\n{_numbered(found)}\n\n{about}", {"mistakes": [str]}, 20)
+                questions, mistakes = asks.result()["questions"][:3], slips.result()["mistakes"][:5]
+            late = time.monotonic() - started > TIME_LIMIT
+            new = add(retrieve_many(questions, chunks, faiss_index, bm25_index, k=NEXT_K)) if questions and not late else []
+        except Exception as error:      # the review failed, but there is a draft: use it if its numbers are right
+            print(f"REVIEW FAILED: {error}")
+            break
+        # Once an answer has been rewritten, questions that bring up nothing new can't be answered from what we have.
+        if not wrong and not mistakes and (not questions or late or (round_number > 1 and not new)):
+            break
+        notes = (f"\nYOUR LAST DRAFT:\n{draft['answer']}\n\nWrite it again, better. Keep what is right, and do not make it longer than it needs to be."
+                 + (f"\nThey would still have to ask: {' '.join(questions)} Answer these inside the text where the facts allow. Leave the others out, without saying so." if questions else "")
+                 + (f"\nA checker found these. Correct each one that the facts confirm: {' '.join(mistakes)}" if mistakes else "")
+                 + (f"\nNot in the facts, so remove or correct: {', '.join(wrong)}." if wrong else ""))
+
+    if draft["missing"]:
+        print(f"UNANSWERED: {question} | {draft['missing']}")
+    if wrong:
+        print(f"UNCHECKED: {question} | {', '.join(wrong)}")
+        return plain_facts(seen, found)
+    sources = []
+    for passage in [found[i - 1] for i in dict.fromkeys(draft["used"]) if 0 < i <= len(found)] or found[:RETRIEVAL_K]:
+        # A ready answer is not a source itself: show the ones it was written from.
+        real = _about(draft["answer"], facts.sources_for(facts.ANSWERS["en"][passage["id"]]["sources"])) if passage["kind"] == "ready" else [passage]
+        sources += [s for s in real if s not in sources]
+    return {"answer": draft["answer"], "sources": sources, "next": draft["next"][:3]}
+
+
+def plain_facts(seen, found):
+    """When an answer can't be confirmed: LG's own recipe, or the facts themselves."""
+    if seen["codes"]:
+        return checked_answer({**seen, "kind": "card"})
+    best = [c for c in found if c.get("id") and c["kind"] != "ready" and c["id"] not in CORE_FACTS + CODE_FACTS][:4]
+    return {"answer": "**I couldn't be sure of my own answer, so here is exactly what I have on this.**\n\n" + "\n\n".join(c["text"] for c in best),
+            "sources": best, "next": ["What do all the codes mean?", "How do I choose a code?"]}
+
+# ============================================================
+# STEP 4: CHECK THE NUMBERS, CODES AND BUTTONS
+# ============================================================
+
+_AMOUNT = r"(?:\d+(?:\.\d+)?\s?[½¼¾⅛]|\d+(?:\.\d+)?|[½¼¾⅛])"
+_UNITS = {"temperature": {"°C": 1, "° C": 1, "degrees": 1}, "power": {"W": 1, "watts": 1},
+          "time": {"seconds": 1, "second": 1, "sec": 1, "minutes": 60, "minute": 60, "mins": 60, "min": 60, "hours": 3600, "hour": 3600},
+          "weight": {"kg": 1000, "g": 1, "grams": 1}, "volume": {"ml": 1, "litres": 1000, "litre": 1000, "L": 1000}}
+_MEASURE = re.compile(rf"((?:{_AMOUNT}\s*(?:to|-|–|or|and|,|/)\s*)*)({_AMOUNT})[\s-]*({'|'.join(sorted((re.escape(u) for g in _UNITS.values() for u in g), key=len, reverse=True))})\b")
+
+
+def _value(text):
+    parts = {"½": .5, "¼": .25, "¾": .75, "⅛": .125}
+    return sum(parts[c] for c in text if c in parts) + float(re.sub(r"[^\d.]", "", text) or 0)
+
+
+def measures(text):
+    """{'time': {30.0, 120.0}, 'temperature': {180.0}, 'power': {720.0}}, with every number in '2 or 3 minutes'."""
+    found = {kind: set() for kind in _UNITS}
+    text = re.sub(r"(?i)\bhalf an hour\b", "30 minutes", text.replace("℃", "°C"))
+    text = re.sub(r"(?i)\b(one|an|a|two|three)(?= (?:hour|minute|second)s?\b)", lambda m: {"two": "2", "three": "3"}.get(m[1].lower(), "1"), text)
+    for before, last, unit in _MEASURE.findall(text):
+        kind = next(k for k, units in _UNITS.items() if unit in units)
+        found[kind].update(round(_value(n) * _UNITS[kind][unit], 2) for n in [*re.findall(_AMOUNT, before), last])
+    return found
+
+
+def check(answer, found, question=""):
+    """What the answer says that its facts (or the question) don't. Empty when all is well."""
+    source = "\n".join([question, *(c["text"] for c in found)])
+    wrong = [f"code {code}" for code in codes.find_codes(answer) if code not in codes.find_codes(source)]
+    known = measures(source)
+    for kind, values in measures(answer).items():
+        for value in values - known[kind]:
+            wrong.append({"temperature": f"{value:g} °C", "power": f"{value:g} W", "weight": f"{value:g} g", "volume": f"{value:g} ml",
+                          "time": f"{value / 60:g} minutes" if value >= 60 else f"{value:g} seconds"}[kind])
+    for name in re.findall(r"[Pp]ress(?:ing)? \*\*([^*]+)\*\*", answer):
+        if name.strip().rstrip(".") not in {b.rstrip(".") for b in BUTTON_NAMES}:
+            wrong.append(f"a button called {name}")
+    return wrong
+
+# ============================================================
+# MALAYALAM
+# ============================================================
+
+TRANSLATOR = f"""You translate into Malayalam for two older home cooks in Kerala, who read it standing in front of their LG microwave.
+- Write the simple, natural Malayalam that people speak at home, in short sentences. Use the polite form for instructions: അമർത്തുക, വയ്ക്കുക, തിരിക്കുക.
+- Say English kitchen words the way Kerala families say them, in Malayalam letters: മൈക്രോവേവ്, ഓവൻ, ഗ്രിൽ, ബീപ്പ്, സ്ക്രീൻ, കോഡ്, റാക്ക്, ഗ്ലൗസ്, ബട്ടൺ.
+- Always use these words: round dial = റൗണ്ട് ഡയൽ; tawa = തവ; low rack = ഉയരം കുറഞ്ഞ റാക്ക്; high rack = ഉയരം കൂടിയ റാക്ക്; glass tray = ഗ്ലാസ് ട്രേ; rotating rod = കറങ്ങുന്ന കമ്പി; cake tin = കേക്ക് ടിൻ; batter = മാവ്; marinade = മസാലക്കൂട്ട്; smoky = പുകമണമുള്ള; charcoal = കരി; thin stick = ഈർക്കിൽ; to thaw = ഐസ് കളയുക; to reheat = വീണ്ടും ചൂടാക്കുക; curd = തൈര്; empty = ഒഴിഞ്ഞ; tablespoon = ടേബിൾസ്പൂൺ; teaspoon = ടീസ്പൂൺ; chime = മണിശബ്ദം; the glass in the door = വാതിലിലെ ചില്ല്.
+- Keep in English letters, exactly as they are, everything that is printed on the microwave or shown on its screen: the buttons ({", ".join(BUTTON_NAMES)}), all codes (CH1, bA14), End, Pr-H, L, and the model names. Keep LG and Noel in English letters too.
+- Keep every number as digits, and the units kg, g, ml, cm, °C and W as they are. Write minutes, seconds, hours, cups and spoons in Malayalam.
+- Keep the Markdown exactly as it is: the same lines, numbers, **bold**, headings, tables, links and emoji.
+- "It" is nearly always the microwave: say മൈക്രോവേവ് where that is clearer.
+- Translate everything. Add nothing and leave nothing out.
+Return only the translation."""
+
+_translated = {}
+
+
+def _lost(english, malayalam):
+    """Codes, button names and numbers that a translation dropped or changed."""
+    def kept(text):
+        names = [*re.findall(r"STOP/CLEAR|\bSTART\b|\bPr-H\b|\bEnd\b", text), *(name for name in BUTTON_NAMES[2:] for _ in range(text.count(f"**{name}**")))]
+        return Counter([*names, *codes._CODE.findall(text), *re.findall(r"\{\{[\w:]+\}\}", text), *re.findall(r"\d+(?:\.\d+)?|[½¼¾⅛]", text)])
+    before, after = kept(english), kept(malayalam)
+    words = {"1": r"\b(?:an?|one|once|each)\b", "2": r"\b(?:two|twice|both)\b", "3": r"\bthree\b", "¾": r"\bthree quarters\b", "4": r"\b(?:four|quarters?)\b", "½": r"\bhalf\b"}
+    added = [x for x in after - before if not (x in words and re.search(words[x], english, re.I))]      # "one hour" may become "1 മണിക്കൂർ"
+    return ["".join(x) for x in [*(before - after), *added]]
+
+
+def translate(text):
+    """One piece of an answer in Malayalam. It stays in English if a code, a button or a number gets lost."""
+    if text not in _translated:
+        request = text
+        for _ in range(2):
+            try:
+                malayalam = ask(ANSWER_MODEL, TRANSLATOR, request, {"malayalam": str}, 40)["malayalam"].strip()
+            except Exception as error:
+                print(f"TRANSLATION FAILED: {error}")
+                return text
+            lost = _lost(text, malayalam)
+            if malayalam and not lost:
+                _translated[text] = malayalam
+                break
+            request = f"{text}\n\n(Your last translation did not keep these as they are: {', '.join(lost)}. Return only the translation.)"
+        else:
+            print(f"NOT TRANSLATED, because it lost {lost}: {text[:100]}")
+            return text
+    return _translated[text]
+
+
+def _pieces(text, size=600):
+    """Cuts an answer between paragraphs, so that its parts can be translated at the same time."""
+    pieces = []
+    for block in text.split("\n\n"):
+        if pieces and len(pieces[-1]) + len(block) < size:
+            pieces[-1] += "\n\n" + block
+        else:
+            pieces.append(block)
+    return pieces
+
+
+def in_malayalam(result, progress=lambda step: None):
+    """The same answer in Malayalam, with the English beside it as "english"."""
+    labels = [facts.question_label(question, "ml") for question in result["next"]]
+    pieces = [] if result.get("malayalam") else _pieces(result["answer"])
+    todo = pieces + [question for question, label in zip(result["next"], labels) if question == label]
+    if todo:
+        progress("translate")
+    with ThreadPoolExecutor(8) as pool:
+        done = dict(zip(todo, pool.map(translate, todo)))
+    return {**result, "answer": result.get("malayalam") or "\n\n".join(done[piece] for piece in pieces), "english": result["answer"],
+            "labels": [done.get(question, label) for question, label in zip(result["next"], labels)]}
+
+# ============================================================
+# THE WHOLE ANSWER
+# ============================================================
+
+def answer_question(query, chunks, faiss_index, bm25_index, detail_level="normal", history=None, language="en", progress=None):
+    """
+    Returns {"answer": markdown, "sources": passages, "next": questions to offer, "question": what was understood, "language"},
+    and in Malayalam also "english" (the same answer in English) and "labels" (the next questions as shown).
+
+    history   the messages so far, [{"role", "content"}], without this question
+    language  "en" or "ml". A question typed in Malayalam letters is always answered in Malayalam.
+    progress  called with "understand", "look", "write", "next", "rewrite" or "translate" as the work goes on
+    """
+    progress = progress or (lambda step: None)
+    detailed = detail_level == "detailed"
+    progress("understand")
+    seen = understand(query, history)
+    seen["before"] = history[-1]["content"] if history and history[-1]["role"] == "assistant" and not detailed else ""
+    result = checked_answer(seen) if not detailed or seen["kind"] == "chat" else None
+    result = result or think_it_through(seen, (chunks, faiss_index, bm25_index), detailed, progress)
+    language = "ml" if MALAYALAM_LETTERS.search(query) else language
+    if language == "ml":
+        result = in_malayalam(result, progress)
+    return {**result, "question": seen["question"], "language": language}
+
+
+# ============================================================
+# WITHOUT OPENAI (no credit left, or it is down): THE NEAREST STORED ANSWERS
+# ============================================================
+
+SMALL_WORDS = SIMPLE_WORDS | set("my me can and or in on of it is are was has be get should one no not there this that microwave oven lg any from go inside why when many much long minute minutes".split())
+
+# How everyday Malayalam words begin, and the English word the names use.
+KITCHEN_WORDS = dict(pair.split(" ", 1) for pair in (
+    "ചോറ rice|അരി rice|ചൂടാ heat warm|തിളപ്പി boil|പുഴുങ boiled|പനീ paneer|ടിക്ക tikka|തന്തൂ tandoori|തന്ദൂ tandoori|ഗ്രിൽ grilled|സാമ്പാ sambar|ചിക്ക chicken|കോഴി chicken|കേക്ക cake|മുട്ട egg|പാൽ milk|പാലി milk|വെള്ള water|ചായ tea|കാപ്പി coffee|പുക smoke|സ്മോക്ക smoky|"
+    "മീൻ fish|മീന fish|ഇറച്ചി meat|കറി curry|ബീപ്പ beeped|വൃത്തി clean|കഴുക clean|മണം smell|നാറ്റ smell|സ്റ്റീൽ steel|പാത്ര bowl|പ്ലാസ്റ്റി plastic|ഉരുളക്കിഴങ്ങ potatoes|പച്ചക്കറി vegetables|"
+    "ഫ്രീസ frozen|ഐസ frozen|കറന്റ current went|നിർത്ത stop|സമയ time|പോപ്കോ popcorn|പോപ്‌കോ popcorn|പപ്പട papad|കരിഞ്ഞ burnt|കരി charcoal|കരിമീ fish|നടു middle|വെന്ത cooked|വേവാ cooked|വേവി cooked|എണ്ണ oil|പ്രവർത്തി working|"
+    "അപ്പ appam|പുട്ട puttu|ഇഡ്ഡലി idli|ദോശ dosa|കമ്പി rod|തവ tawa|റാക്ക rack|ചോക്ലേ chocolate|"
+    "പാൽക്കുപ്പ baby milk bottle|പുറത്തി outside|പേസ്മേ pacemaker|രാത്രി overnight|കുഞ്ഞ baby|കുപ്പി bottle|തീയ fire|തീപി fire|പിടിച്ച fire|ശബ്ദ noise|ഫാൻ fan|ക്ലോക്ക clock|ചട്ടി clay pot|മൺ clay pot|ചപ്പാത്ത chapati").split("|"))
+SMALL_BEGINNINGS = ("മൈക്രോവേവ", "ഉപയോഗിക്ക", "എങ്ങനെ", "എന്ത", "ചെയ്യ", "ഉണ്ടാക്ക")      # microwave, use, how, what, do, make
+
+
+WORD = re.compile(r"[a-z0-9]+|[\u0d00-\u0d7f\u200c]+")
+
+
+def _in_english(query):
+    """The kitchen words of a Malayalam question in English: "പനീർ ഗ്രിൽ ചെയ്യണം" gives "paneer grilled"."""
+    begins = [(word, [start for start in KITCHEN_WORDS if word.startswith(start)]) for word in WORD.findall(query.lower())]
+    return " ".join(KITCHEN_WORDS[max(starts, key=len)] if starts else word for word, starts in begins if starts or word.isascii())
+
+
+def _triples(text):
+    """Its telling words in pieces of three letters, so "bake", "baking" and "bakin", or two forms of a Malayalam word, still look alike."""
+    words = [w for w in WORD.findall(text.lower()) if w not in SMALL_WORDS and not w.startswith(SMALL_BEGINNINGS)]
+    return Counter(f" {w} "[i:i + 3] for w in words for i in range(len(w)))
+
+
+def _likeness(query, names):
+    """How much the question looks like each name, from 0 to 1: [("make popcorn", "popcorn-papad")] gives {"popcorn-papad": 0.7}."""
+    names = [(_triples(name), opens) for name, opens in names]
+    common = Counter(piece for pieces, _ in names for piece in pieces)
+
+    def weigh(pieces):
+        weights = {p: (1 + math.log(n)) * math.log(1 + len(names) / (1 + common[p])) for p, n in pieces.items()}
+        length = math.sqrt(sum(w * w for w in weights.values()))
+        return {p: w / length for p, w in weights.items()}
+
+    likeness, names = {}, [(weigh(pieces), opens) for pieces, opens in names]
+    for asked in (weigh(_triples(query)), weigh(_triples(_in_english(query)))):
+        for pieces, opens in names:
+            likeness[opens] = max(likeness.get(opens, 0), sum(asked[p] * w for p, w in pieces.items() if p in asked))
+    return likeness
+
+
+def nearest(query, k=4):
+    """The ready answers and codes whose names look most like the question, best first."""
+    names = [(name, a["id"]) for answers in facts.ANSWERS.values() for a in answers.values() for name in [a["title"], *re.split("[;,]", a["also"])]]
+    names += [(name, BETTER_THAN_CARD.get(r["code"], r["code"])) for r in codes.RECORDS for name in (r["name"], r["plain"], codes.in_language(r["plain"], "ml"))]
+    likeness = _likeness(query, names)
+    return sorted((o for o in likeness if likeness[o] >= 0.2), key=likeness.get, reverse=True)[:k]
+
+
+def _likely_part(query, ready_id):
+    """The one part of a ready answer that looks clearly more like the question than the title and the first part do: [its number], or [] for all of it."""
+    openings, texts = [], []
+    for answers in facts.ANSWERS.values():
+        lines = answers[ready_id]["text"].split("\n")
+        openings.append((answers[ready_id]["title"], 1))
+        for number, (first, own) in enumerate(facts.parts(ready_id), 1):
+            texts.append((" ".join(lines[n] for n in own), number))
+            bold = re.search(r"\*\*(.+?)\*\*", lines[first])
+            if bold and number > 1:
+                openings.append((bold[1], number))
+    openings, texts = _likeness(query, openings), _likeness(query, texts)
+    score = {number: openings.get(number, 0) + texts[number] for number in texts}
+    best = max(score, key=score.get)
+    return _to_show(ready_id, [best]) if score[best] >= max(0.5, score[1] + 0.15) else []
+
+
+def offline_answer(query, language="en"):
+    """The nearest stored answer, with the next nearest as buttons. None if nothing is near."""
+    seen, found, others = quick_match(query), codes.find_codes(query), []
+    if not seen and len(found) == 1:
+        seen = {"kind": "beep" if re.search("beep|ബീപ്പ", query.lower()) else "card", "codes": found}
+    if not seen:
+        best, *others = nearest(query) or [None]
+        if not best:
+            return None
+        seen = {"kind": "ready", "ready": best, "parts": _likely_part(query, best)} if best in facts.ANSWERS["en"] else {"kind": "card", "codes": [best]}
+        others = [best, *others] if seen.get("parts") else others      # a button for the whole answer
+    result = {**checked_answer({"weight": "", "reply": "", **seen}), "language": "en"}
+    if language == "ml" and result.get("malayalam"):
+        result = {**result, "answer": result["malayalam"], "english": result["answer"], "language": "ml"}
+    if others:
+        ready = facts.ANSWERS["en"]
+        result["next"] = [ready[o]["title"] if o in ready else facts.USE_CODE.format(code=o) for o in others]
+        result["labels"] = [facts.question_label(ready[o]["title"], language) if o in ready
+                            else f"{o}: {codes.in_language(codes.BY_CODE[o][0]['plain'], language)}" for o in others]
+    else:
+        result["labels"] = [facts.question_label(question, language) for question in result["next"]]
+    return result
+
+# ============================================================
+# VOICE QUESTIONS (speech-to-text)
+# ============================================================
+# Reading answers aloud is done by the phone's own voice: see read_aloud.py.
+
+TRANSCRIPTION_MODEL = "gpt-transcribe"
+SPOKEN_LANGUAGES = ["en", "ml"]  # English and Malayalam
+
+
+def transcribe_audio(audio_file):
+    """Transcribes a recorded question. `audio_file` is any file-like object
+    the OpenAI SDK accepts (e.g. what st.audio_input returns)."""
+    response = client.audio.transcriptions.create(
+        model=TRANSCRIPTION_MODEL,
+        file=audio_file,
+        extra_body={"languages": SPOKEN_LANGUAGES},
+    )
+    return response.text
+
+
+def synthesize_speech(text):
+    """Kept only so the archived screens still start. OpenAI closes its
+    text-to-speech service on 6 January 2027, so there is no audio to return;
+    the current screen uses the phone's own voice instead (read_aloud.py)."""
+    return None
+
+# ============================================================
+# COMMAND LINE
+# ============================================================
 
 EXIT_COMMANDS = {"exit", "quit", "q"}
 
 
 def main():
     faiss_index, bm25_index, chunks = load_or_build_index()
+    history = []
 
     print("\nSystem ready.")
     print("Ask a question about the microwave, or type 'exit' to quit.\n")
@@ -482,12 +868,8 @@ def main():
             print("\nGoodbye!")
             break
 
-        result = answer_question(
-            query=query,
-            chunks=chunks,
-            faiss_index=faiss_index,
-            bm25_index=bm25_index,
-        )
+        result = answer_question(query, chunks, faiss_index, bm25_index, history=history)
+        history += [{"role": "user", "content": query}, {"role": "assistant", "content": result["answer"]}]
 
         print("\n========================")
         print("ANSWER")

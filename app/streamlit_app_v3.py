@@ -4,13 +4,17 @@ import streamlit as st
 import streamlit.components.v1 as components
 from openai import APIConnectionError, AuthenticationError, RateLimitError
 
+import codes
+import facts
 from rag_engine import (
     load_or_build_index,
     answer_question,
+    offline_answer,
     get_secret,
     transcribe_audio,
-    synthesize_speech,
 )
+from read_aloud import read_aloud_button
+from screen_text import TEXT
 from theme_v3 import inject_theme_v2
 from effects_v3 import inject_cursor_effects, inject_scroll_reveal
 
@@ -18,7 +22,7 @@ st.set_page_config(
     page_title="Ask Your Microwave",
     page_icon="🍽️",
     layout="centered",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",  # open on a computer; closed on a phone, where it covers the page
 )
 
 # -----------------------------
@@ -29,8 +33,10 @@ APP_PIN = get_secret("APP_PIN")
 if APP_PIN and not st.session_state.get("authenticated"):
     st.title("🔒 Ask Your Microwave")
     st.caption("Enter the family PIN to continue.")
-    pin_attempt = st.text_input("PIN", type="password", key="pin_attempt")
-    if st.button("Enter", use_container_width=True):
+    with st.form("pin_form", border=False):
+        pin_attempt = st.text_input("PIN", type="password", key="pin_attempt")
+        entered = st.form_submit_button("Enter", width="stretch")
+    if entered:
         if pin_attempt == str(APP_PIN):
             st.session_state.authenticated = True
             st.rerun()
@@ -57,81 +63,102 @@ inject_theme_v2(_is_dark)
 inject_cursor_effects()
 inject_scroll_reveal()
 
+# With a chat box on the page, Streamlit keeps pulling the page down to its end: when it
+# opens, after a rerun, and again at moments we can't predict. It does that by setting
+# "scrollTop". This takes that away from it: its attempts are only counted, and answered
+# with the two events that make it give up. Fingers, mouse and keyboard work as always,
+# and hold_page() below still moves the page where we want it.
+components.html(
+    """
+    <script>
+    const page = window.parent, doc = page.document;
+    const place = Object.getOwnPropertyDescriptor(page.Element.prototype, "scrollTop");
+    function calm() {
+        const main = doc.querySelector("section.stMain");
+        if (!main) return;
+        if (main.pulls === undefined) {
+            main.pulls = 0;
+            Object.defineProperty(main, "scrollTop", {get: () => place.get.call(main), set: () => { main.pulls += 1; }});
+        }
+        if (!main.pulls) return;
+        main.pulls = 0;
+        main.dispatchEvent(new page.WheelEvent("wheel"));
+        setTimeout(() => main.dispatchEvent(new page.Event("scroll")), 20);
+    }
+    calm();
+    setInterval(calm, 150);
+    </script>
+    """,
+    height=0,
+)
+
+# -----------------------------
+# Language
+# -----------------------------
+# At the very top, so nobody has to scroll to find it. The choice is also kept in the
+# web address, so a home-screen shortcut opens in the language it was saved in.
+language = st.segmented_control(
+    "Language / ഭാഷ",
+    ["en", "ml"],
+    format_func={"en": "English", "ml": "മലയാളം"}.get,
+    default="en",
+    required=True,
+    key="language",
+    bind="query-params",
+    label_visibility="collapsed",
+)
+
+
+def say(name):
+    """A text of the screen (screen_text.py) in the chosen language."""
+    english, malayalam = TEXT[name]
+    return malayalam if language == "ml" and malayalam else english
+
+
+def ask(question, shown=None):
+    """Asks a question for them. `shown` is what the chat shows, if that is different."""
+    st.session_state.pending_question = (question, shown or question)
+    st.rerun()
+
+
 # -----------------------------
 # Sidebar
 # -----------------------------
-DAILY_TIPS = [
-    "You can ask me to explain any setting step-by-step.",
-    "You can record your question instead of typing it — just tap the microphone below.",
-    "Tap \"Explain that in more detail\" under an answer for a deeper explanation.",
-    "Add this app to your phone's home screen for one-tap access, no need to remember the web address.",
-    "I can read my answers aloud — toggle it below if you'd rather just listen.",
-]
 # A fresh tip is picked every time the script reruns (e.g. asking a question,
 # clicking any button) rather than on a JS timer — this avoids needing a
 # fixed-height iframe (which was clipping longer tips) and still feels like
 # it "rotates" since this app reruns on almost every user interaction.
-_daily_tip = random.choice(DAILY_TIPS)
+_daily_tip = say(random.choice([name for name in TEXT if name.startswith("tip_") and name != "tip_title"]))
+
+
+def start_again():
+    st.session_state.messages = []
+    st.session_state.conversation = st.session_state.get("conversation", 0) + 1
+
 
 with st.sidebar:
-    st.header("🤖 Microwave Assistant")
-    st.caption("Your friendly guide to getting the most out of your LG microwave.")
+    st.header(say("side_title"))
+    st.caption(say("side_about"))
 
     st.markdown(
-        f'<div class="daily-tip">💡 <strong>Did you know?</strong> {_daily_tip}</div>',
+        f'<div class="daily-tip">💡 <strong>{say("tip_title")}</strong> {_daily_tip}</div>',
         unsafe_allow_html=True,
     )
 
-    if st.button("🔄 Start a New Conversation", use_container_width=True, type="primary"):
-        st.session_state.messages = []
-        st.rerun()
+    st.button(say("new"), width="stretch", type="primary", on_click=start_again)
 
-    st.toggle("🔊 Read answers aloud", value=True, key="read_aloud")
+    st.toggle(say("read_aloud"), value=True, key="read_aloud")
 
-    with st.expander("📱 Add this to your phone's home screen"):
-        st.markdown(
-            """
-            **iPhone (Safari):** tap the Share icon, then
-            "Add to Home Screen".
-
-            **Android (Chrome):** tap the ⋮ menu, then
-            "Add to Home screen".
-
-            Then you can open it like any other app — no need to
-            remember the web address.
-            """
-        )
+    with st.expander(say("home_title")):
+        st.markdown("\n\n".join(say(name) for name in ("home_iphone", "home_android", "home_after")))
 
     st.divider()
 
-    st.subheader("📖 What I can help with")
-    st.markdown(
-        """
-        - 🔥 Smoking
-        - 🍗 Rotisserie
-        - 🍕 Cooking modes
-        - 🍞 Baking
-        - 🧼 Cleaning
-        - ⚠️ Safety and accessories
-        """
-    )
-
-    st.caption("Answers are based on the LG microwave manuals provided to this assistant.")
-
-    st.subheader("✨ Little extras")
-    st.markdown(
-        """
-        - 💡 Ask follow-up questions naturally
-        - 🧠 Ask me to explain a setting step-by-step
-        - 🍽️ Ask how to cook a specific food
-        - 🍰 Ask about baking and baking modes
-        - 🛡️ Ask about safety before trying something new
-        """
-    )
+    st.subheader("📖 " + say("help_title"))
+    st.markdown("\n".join(f"- {icon} {say(f'help_{i}')}" for i, icon in enumerate("🔥 🍰 🔢 🔔 ♨️ 🧼".split(), 1)))
 
     st.markdown(
-        '<div class="status-card">🟢 <strong>Manual-powered</strong><br>'
-        'My answers come from your microwave manuals.</div>',
+        f'<div class="status-card"><strong>{say("from_title")}</strong><br>{say("from_about")}</div>',
         unsafe_allow_html=True,
     )
 
@@ -141,7 +168,7 @@ with st.sidebar:
 # -----------------------------
 # Load RAG system
 # -----------------------------
-@st.cache_resource
+@st.cache_resource(show_spinner="🍽️")
 def load_system():
     return load_or_build_index()
 
@@ -156,15 +183,14 @@ if "messages" not in st.session_state:
 # -----------------------------
 # Full-bleed hero / landing moment
 # -----------------------------
+_pills = "".join(f'<span class="feature-pill">{say(f"pill_{i}")}</span>' for i in range(1, 6))
 st.markdown(
-    """
+    f"""
     <div class="hero-v2">
-        <span class="hero-kicker">🍽️ Your LG microwave, explained</span>
+        <span class="hero-kicker">{say("kicker")}</span>
         <h1><span class="hero-emoji">🤖</span>Ask Your Microwave</h1>
-        <p class="hero-subtitle">Ask questions in plain English about cooking functions, settings, accessories, cleaning, and safety — answered straight from your manuals.</p>
-        <div class="feature-row">
-            <span class="feature-pill">🔥 Smoking</span><span class="feature-pill">🍗 Rotisserie</span><span class="feature-pill">🍕 Cooking</span><span class="feature-pill">🍞 Baking</span><span class="feature-pill">🧼 Cleaning & Safety</span>
-        </div>
+        <p class="hero-subtitle">{say("subtitle")}</p>
+        <div class="feature-row">{_pills}</div>
         <div class="hero-scroll-cue">⌄</div>
     </div>
     """,
@@ -172,130 +198,142 @@ st.markdown(
 )
 
 # -----------------------------
+# "What do the codes mean?" — needs no AI, so it works even when OpenAI doesn't
+# -----------------------------
+# filter_mode=None: a phone would otherwise open its keyboard over the list.
+with st.expander(say("codes_title")):
+    _letters_column, _number_column = st.columns([3, 2])
+    letters = _letters_column.selectbox(
+        say("codes_letters"),
+        list(codes.GROUPS),
+        index=None,
+        placeholder=say("codes_choose"),
+        format_func=lambda group: f"{group}: {codes.group_name(group, language)}",
+        filter_mode=None,
+        key="code_letters",
+    )
+    if not letters:
+        st.markdown(codes.groups_overview(language))
+    else:
+        number = _number_column.selectbox(
+            say("codes_number"),
+            range(1, codes.CODE_COUNTS[letters] + 1),
+            index=None,
+            placeholder=say("codes_all"),
+            format_func=lambda n: f"{letters}{n}",
+            filter_mode=None,
+            key=f"code_number_{letters}",
+        )
+        if number:
+            code = f"{letters}{number}"
+            st.markdown("\n".join("- " + codes.one_line(record, language) for record in codes.versions(code)))
+            if st.button(say("codes_show").format(code=code), type="primary", key="code_show_btn"):
+                ask(f"How do I use {code}?", facts.question_label(f"How do I use {code}?", language))
+        else:
+            st.markdown(codes.group_list(letters, language))
+
+# -----------------------------
 # Welcome / editorial sections when chat is empty
 # -----------------------------
 if not st.session_state.messages:
 
-    example_questions = [
-        "👨‍🍳 What are you cooking?",
-        "🍞 How can I bake a cake?",
-        "🔥 How do I use the smoking function?",
-        "🥘 How do I cook paneer?",
-        "🍗 How do I use the rotisserie?",
-        "🍕 How do I cook frozen pizza?",
-        "🧼 How do I clean the microwave?",
-    ]
-
-    capabilities = [
-        ("🔥", "Smoking", "Learn how to use the smoking function safely, and get flavor tips."),
-        ("🍗", "Rotisserie", "Step-by-step setup for rotisserie cooking, plus the accessories you'll need."),
-        ("🍕", "Cooking modes", "Find the right preset or manual mode for whatever you're making."),
-        ("🍞", "Baking", "Bake cakes, breads, and more using the microwave's baking modes."),
-        ("🧼", "Cleaning", "Keep your microwave running smoothly with the right cleaning routine."),
-        ("⚠️", "Safety & accessories", "Know what's safe to use, and what came included with your model."),
-    ]
-
-    st.markdown('<div class="section-kicker">What I can help with</div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-title">Everything in your manuals, one question away</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="section-kicker">{say("help_title")}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="section-title">{say("help_big")}</div>', unsafe_allow_html=True)
     st.markdown(
         '<div class="capabilities-grid reveal">'
         + "".join(
             f'<div class="capability-card"><span class="icon">{icon}</span>'
-            f'<div class="title">{title}</div><div class="desc">{desc}</div></div>'
-            for icon, title, desc in capabilities
+            f'<div class="title">{say(f"help_{i}")}</div><div class="desc">{say(f"help_{i}_more")}</div></div>'
+            for i, icon in enumerate("🔥 🍰 🔢 🔔 ♨️ 🧼".split(), 1)
         )
         + "</div>",
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="section-label">👨‍🍳 Cooking Mode</div>', unsafe_allow_html=True)
-    st.caption("Tell me what you're cooking, and I'll help you find a suitable method from the manual.")
+    st.markdown(f'<div class="section-label">{say("cooking_title")}</div>', unsafe_allow_html=True)
+    st.caption(say("cooking_about"))
 
-    with st.container(key="cooking_mode_card", border=False):
+    # A form, so that Enter ("Go" on a phone's keyboard) works like the button.
+    with st.container(key="cooking_mode_card", border=False), st.form("cooking_form", border=False):
         cooking_food = st.text_input(
-            "What are you cooking?",
-            placeholder="e.g., chicken breast, paneer, frozen pizza...",
+            say("cooking_title"),
+            placeholder=say("cooking_example"),
+            label_visibility="collapsed",
             key="cooking_food_input",
-        )
+        ).strip()
+        if st.form_submit_button(say("cooking_button"), width="stretch", key="cooking_find_btn", type="primary") and cooking_food:
+            ask(f"How do I cook {cooking_food}?", say("cooking_question").format(food=cooking_food))
 
-        if st.button("🍳 Find a Cooking Method", use_container_width=True, key="cooking_find_btn", type="primary"):
-            if cooking_food.strip():
-                st.session_state.pending_question = (
-                    f"I am cooking {cooking_food.strip()}. What cooking method from the microwave manual would you recommend, and how should I use it?"
-                )
-                st.rerun()
+    st.markdown(f'<div class="section-label">{say("try_title")}</div>', unsafe_allow_html=True)
 
-    st.markdown('<div class="section-label">💬 Try asking me...</div>', unsafe_allow_html=True)
-
-    remaining_questions = example_questions[1:]
+    # Ready answers (data/answers.md), so these come up at once.
+    examples = {
+        "smoky-paneer": "🔥", "smoky-chicken": "🍗", "vanilla-cake": "🍰", "own-cake": "🥣",
+        "codes-all": "🔢", "beeps": "🔔", "reheat": "♨️", "cleaning": "🧼",
+    }
     grid_cols = st.columns(2)
-    for i, question in enumerate(remaining_questions):
+    for i, (answer_id, icon) in enumerate(examples.items()):
         with grid_cols[i % 2]:
             with st.container(key=f"example_card_{i}", border=False):
-                if st.button(question, use_container_width=True, key=f"example_q_{i}"):
-                    st.session_state.pending_question = question.split(" ", 1)[1]
-                    st.rerun()
-
-    st.markdown('<div class="section-label">💡 Not sure what to ask?</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="tip-card reveal">Try asking: <em>"I have chicken breast. What cooking method from the manual should I use?"</em></div>',
-        unsafe_allow_html=True,
-    )
+                question = facts.ANSWERS["en"][answer_id]["title"]
+                label = facts.question_label(question, language)
+                if st.button(f"{icon} {label}", width="stretch", key=f"example_q_{i}"):
+                    ask(question, label)
 
 # -----------------------------
 # Display conversation history
 # -----------------------------
 CHAT_AVATARS = {"assistant": "🍽️"}
 
+
+def show_sources(sources):
+    """What an answer is based on: LG, another source with its link, or our own guess."""
+    for source in sources:
+        heading = f"**{say(source['kind'])}**"
+        if source["kind"] not in ("manual", "guess"):
+            heading += ": " + (f"[{source['doc']}]({source['url']})" if source.get("url") else source["doc"])
+        if isinstance(source["page"], int):
+            heading += ", " + say("page").format(page=source["page"])
+        st.markdown(heading)
+        st.caption(source["text"])
+
+
 for _i, message in enumerate(st.session_state.messages):
     with st.chat_message(message["role"], avatar=CHAT_AVATARS.get(message["role"])):
         st.markdown(message["content"])
-        if message.get("sources"):
-            with st.expander("📄 Show manual excerpts used"):
-                for src in message["sources"]:
-                    st.markdown(f"**{src['doc']}, page {src['page']}**")
-                    st.caption(src["text"])
-        if message.get("audio"):
+        if message["role"] == "assistant":
+            if message.get("english"):
+                with st.expander(say("in_english")):
+                    st.markdown(message["english"])
+            if message.get("sources"):
+                with st.expander(say("sources")):
+                    show_sources(message["sources"])
             is_latest = _i == len(st.session_state.messages) - 1
-            autoplay = is_latest and st.session_state.get("autoplay_last_audio", False)
-            st.audio(message["audio"], format="audio/mp3", autoplay=autoplay)
+            read_aloud_button(
+                message["content"],
+                lang=message["language"],
+                autoplay=is_latest and st.session_state.get("autoplay_last_answer", False),
+            )
 
-# Audio should only autoplay once, right after it's generated — not on every
-# later rerun (e.g. clicking an unrelated button would otherwise replay it).
-st.session_state.autoplay_last_audio = False
+# An answer should only start reading itself once, right after it appears — not on
+# every later rerun (e.g. clicking an unrelated button would otherwise replay it).
+st.session_state.autoplay_last_answer = False
 
 # -----------------------------
-# Follow-up suggestion — shown after the latest answer, not above it
+# What they may want to ask next — shown after the latest answer, not above it
 # -----------------------------
-if "followup_question" in st.session_state and st.session_state.messages:
-    followup = st.session_state.followup_question
-    if st.button(f"💬 Ask a follow-up: {followup}", use_container_width=True, key="followup_btn", type="tertiary"):
-        st.session_state.pending_question = followup.split(" ", 1)[1]
-        del st.session_state.followup_question
-        st.rerun()
-
-_last_assistant_msg = next(
-    (m for m in reversed(st.session_state.messages)
-     if m["role"] == "assistant" and m.get("question")),
-    None,
-)
-if _last_assistant_msg:
-    if st.button("📖 Explain that in more detail", use_container_width=True, key="detail_btn", type="tertiary"):
-        st.session_state.pending_detail_question = _last_assistant_msg["question"]
-        st.rerun()
-
-def get_fun_followup(answer_text):
-    """Return a light follow-up suggestion based on the assistant's answer."""
-    answer_lower = answer_text.lower()
-    if "smok" in answer_lower:
-        return "🔥 What foods can I smoke in this microwave?"
-    if "rotisserie" in answer_lower:
-        return "🍗 What accessories do I need for the rotisserie?"
-    if "clean" in answer_lower:
-        return "🧼 How often should I clean it?"
-    if "safety" in answer_lower or "warning" in answer_lower:
-        return "⚠️ What are the most important safety rules?"
-    return "💡 What else can I do with this microwave?"
+_last = st.session_state.messages[-1] if st.session_state.messages else None
+if _last and _last["role"] == "assistant":
+    if _last["next"]:
+        st.caption(say("next_title"))
+    for _i, (question, label) in enumerate(_last["next"]):
+        if st.button(f"💬 {label}", width="stretch", key=f"next_btn_{_i}"):
+            ask(question, label)
+    if _last["question"]:
+        if st.button(say("detail"), width="stretch", key="detail_btn", type="tertiary"):
+            st.session_state.pending_detail_question = _last["question"]
+            st.rerun()
+    st.button(say("new"), width="stretch", key="new_btn", type="tertiary", on_click=start_again)
 
 # -----------------------------
 # Handle example question selection
@@ -309,45 +347,42 @@ pending_detail_question = st.session_state.pop("pending_detail_question", None)
 if "audio_key_counter" not in st.session_state:
     st.session_state.audio_key_counter = 0
 
-st.markdown('<div class="section-label">🎤 Or ask by voice</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="section-label">{say("voice_title")}</div>', unsafe_allow_html=True)
 audio_value = st.audio_input(
-    "Record your question",
+    say("voice_label"),
     label_visibility="collapsed",
     key=f"audio_input_{st.session_state.audio_key_counter}",
 )
 
 if audio_value is not None:
-    with st.spinner("🎤 Transcribing..."):
+    with st.spinner(say("voice_wait")):
         try:
             transcribed = transcribe_audio(audio_value)
-        except Exception:
+        except Exception as error:
+            print(f"VOICE PROBLEM: {type(error).__name__}: {error}")
             transcribed = None
 
     st.session_state.audio_key_counter += 1  # clear the recorder after one attempt
 
     if transcribed and transcribed.strip():
-        st.session_state.pending_question = transcribed.strip()
-        st.rerun()
+        ask(transcribed.strip())
     else:
-        st.error("Sorry, I couldn't understand that recording. Please try again or type your question.")
+        st.error(say("voice_problem"))
 
 # -----------------------------
 # Chat input
 # -----------------------------
-typed_prompt = st.chat_input(
-    "Ask anything about your LG microwave..."
-)
+typed_prompt = st.chat_input(say("placeholder"))
 
 detail_level = "normal"
 query_for_engine = None
 
 if pending_detail_question:
-    prompt = "🔍 Please explain that in more detail."
+    prompt = say("detail_question")
     detail_level = "detailed"
     query_for_engine = pending_detail_question
 elif pending_question:
-    prompt = pending_question
-    query_for_engine = pending_question
+    query_for_engine, prompt = pending_question
 elif typed_prompt:
     prompt = typed_prompt
     query_for_engine = typed_prompt
@@ -355,104 +390,122 @@ else:
     prompt = None
 
 # -----------------------------
+# Scroll management
+# -----------------------------
+# We want the top of the page when it opens, and otherwise the latest question with its
+# answer (or the "Reading your question…" note) right below it. Things on the page still
+# appear and grow, so it is held in that place until the reader touches it, or for 10 seconds.
+#
+# `moment` changes with every new conversation, question and answer. A moment that is over
+# is never held again, so a rerun (choosing a code, say) doesn't move the page.
+def hold_page(at_question):
+    moment = f"{st.session_state.get('conversation', 0)}-{len(st.session_state.messages)}"
+    components.html(
+        """
+        <script>
+        const page = window.parent, doc = page.document, moment = "__MOMENT__";
+        const place = Object.getOwnPropertyDescriptor(page.Element.prototype, "scrollTop");
+        if (page.lastMoment !== moment) {
+            let over = false, looks = 100;  // 10 seconds of looking at the page: a page opened in the background waits
+            const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
+            // On a phone the side menu covers the page: close it when something new is on the page.
+            const menu = page.innerWidth < 768 && doc.querySelector('[data-testid="stSidebar"][aria-expanded="true"]');
+            if (menu) menu.querySelector('[data-testid="stSidebarCollapseButton"] button').click();
+            function hold() {
+                const main = doc.querySelector("section.stMain");
+                if (over || !main) return;
+                let goal = 0;
+                if (__AT_QUESTION__) {
+                    const messages = doc.querySelectorAll('[data-testid="stChatMessage"]');
+                    const question = messages[Math.max(0, messages.length - 2)];
+                    if (!question) return;
+                    const below = question.getBoundingClientRect().top - main.getBoundingClientRect().top - 64;  // 64: the header
+                    goal = Math.max(0, Math.min(main.scrollTop + below, main.scrollHeight - main.clientHeight));
+                }
+                if (Math.abs(main.scrollTop - goal) >= 2) place.set.call(main, goal);
+            }
+            function finish(event) {
+                if (event && !event.isTrusted) return;  // our own "wheel" event
+                over = true;
+                page.lastMoment = moment;
+                clearInterval(timer);
+                doc.removeEventListener("scroll", hold, true);
+                touches.forEach(name => doc.removeEventListener(name, finish, true));
+            }
+            const timer = setInterval(() => {
+                hold();
+                if (doc.visibilityState === "visible" && doc.querySelector("section.stMain") && --looks <= 0) finish();
+            }, 100);
+            doc.addEventListener("scroll", hold, true);
+            touches.forEach(name => doc.addEventListener(name, finish, {capture: true, passive: true}));
+            hold();
+        }
+        </script>
+        """.replace("__MOMENT__", moment).replace("__AT_QUESTION__", "true" if at_question else "false"),
+        height=0,
+    )
+
+# -----------------------------
 # Process question
 # -----------------------------
+def problem_text(error):
+    """What went wrong, in plain words."""
+    if isinstance(error, AuthenticationError):
+        return say("problem_key")
+    if isinstance(error, RateLimitError):
+        return say("problem_credit" if "insufficient_quota" in str(error).lower() else "problem_busy")
+    if isinstance(error, APIConnectionError):
+        return say("problem_connection")
+    return say("problem_other")
+
+
 if prompt:
-    st.session_state.messages.append(
-        {
-            "role": "user",
-            "content": prompt
-        }
-    )
+    history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
+    st.session_state.messages.append({"role": "user", "content": prompt})
 
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    sources = []
-    succeeded = False
-    audio_bytes = None
-
     with st.chat_message("assistant", avatar=CHAT_AVATARS.get("assistant")):
-        with st.spinner("🔎 Searching the manuals..."):
-            try:
-                result = answer_question(
-                    query=query_for_engine,
-                    chunks=chunks,
-                    faiss_index=faiss_index,
-                    bm25_index=bm25_index,
-                    detail_level=detail_level,
-                )
-                answer = result["answer"]
-                sources = result["sources"]
-                succeeded = True
-                st.markdown(answer)
+        working = st.status(say("understand"))
+        hold_page(at_question=True)
+        try:
+            result = answer_question(
+                query=query_for_engine,
+                chunks=chunks,
+                faiss_index=faiss_index,
+                bm25_index=bm25_index,
+                detail_level=detail_level,
+                history=history,
+                language=language,
+                progress=lambda step: working.update(label=say(step)),
+            )
+            succeeded = True
+        except Exception as error:
+            print(f"PROBLEM: {type(error).__name__}: {error}")
+            succeeded = False
+            saved = offline_answer(query_for_engine, language)
+            result = saved or {"sources": [], "next": [], "language": language}
+            result["answer"] = "\n\n".join([problem_text(error), *([say("saved_answer"), "---", saved["answer"]] if saved else [say("no_saved_answer")])])
 
-                if sources:
-                    with st.expander("📄 Show manual excerpts used"):
-                        for src in sources:
-                            st.markdown(f"**{src['doc']}, page {src['page']}**")
-                            st.caption(src["text"])
-
-                # Generated here (not played here) so it's only synthesized once;
-                # it's rendered with autoplay after the rerun below, since a widget
-                # created in this transient render would be torn down before the
-                # audio could actually finish (or even start) playing.
-                if st.session_state.get("read_aloud", True):
-                    try:
-                        audio_bytes = synthesize_speech(answer)
-                    except Exception:
-                        audio_bytes = None
-
-            except AuthenticationError:
-                answer = (
-                    "I'm having trouble reaching the AI service — there seems to be a "
-                    "problem with the app's API key. Noel needs to check the app settings."
-                )
-                st.error(answer)
-            except RateLimitError as e:
-                if "insufficient_quota" in str(e).lower():
-                    answer = (
-                        "The assistant has run out of its OpenAI credits for now. "
-                        "Noel needs to add more credit before it can answer again."
-                    )
-                else:
-                    answer = (
-                        "The assistant is getting too many requests right now. "
-                        "Please wait a minute and try again."
-                    )
-                st.error(answer)
-            except APIConnectionError:
-                answer = (
-                    "I couldn't connect to the AI service — this is usually a temporary "
-                    "network hiccup. Please try again in a moment."
-                )
-                st.error(answer)
-            except Exception as e:
-                answer = (
-                    "I'm sorry, I ran into a problem while searching the microwave manuals. "
-                    "Please try asking your question again."
-                )
-                st.error(answer)
-                st.caption(f"Technical details: {e}")
-
+    # The answer itself is drawn by "Display conversation history" on the rerun below.
     st.session_state.messages.append(
         {
             "role": "assistant",
-            "content": answer,
-            "question": query_for_engine,
-            "sources": sources,
-            "audio": audio_bytes,
+            "content": result["answer"],
+            "english": result.get("english"),
+            "language": result["language"],
+            "question": result.get("question"),
+            "sources": result["sources"],
+            "next": list(zip(result["next"], result.get("labels") or result["next"])),
         }
     )
 
-    st.session_state.autoplay_last_audio = audio_bytes is not None
-    st.session_state.scroll_to_answer = True
+    st.session_state.autoplay_last_answer = succeeded and st.session_state.get("read_aloud", True)
 
-    if succeeded:
-        st.session_state.followup_question = get_fun_followup(answer)
-        if not st.session_state.get("celebrated_first_answer"):
-            st.session_state.celebrated_first_answer = True
-            st.balloons()
+    if succeeded and not st.session_state.get("celebrated_first_answer"):
+        st.session_state.celebrated_first_answer = True
+        st.balloons()
     st.rerun()
 
 # -----------------------------
@@ -460,12 +513,12 @@ if prompt:
 # -----------------------------
 if st.session_state.messages:
     conversation_text = "\n\n".join(
-        f"{message['role'].capitalize()}: {message['content']}"
+        f"{say('you') if message['role'] == 'user' else 'Ask Your Microwave'}: {message['content']}"
         for message in st.session_state.messages
     )
 
-    with st.expander("📋 Save this conversation"):
-        st.caption("You can copy the conversation below and save it anywhere you like.")
+    with st.expander(say("save")):
+        st.caption(say("save_about"))
         st.code(conversation_text, language=None)
 
 # -----------------------------
@@ -473,81 +526,12 @@ if st.session_state.messages:
 # -----------------------------
 st.markdown(
     '<div class="creator-credit">'
-    '🤖 <strong>Ask Your Microwave</strong> · Powered by your LG microwave manuals<br>'
+    f'🤖 <strong>Ask Your Microwave</strong> · {say("footer")}<br>'
     'Created by Noel Thomas ✌🏽<br>'
     '<span>Co-created by Claude Code 🦾</span>'
     '</div>',
     unsafe_allow_html=True,
 )
 
-# -----------------------------
-# Scroll management
-# -----------------------------
-# Streamlit's built-in auto-scroll-to-bottom (tied to st.chat_input) only
-# fires when the user submits through that widget directly — not when a
-# question comes from a button (example question, cooking-mode search,
-# follow-up, voice input). So on a brand-new session we force scroll-to-top
-# (to reveal the hero/welcome section), and right after any question is
-# answered we force scroll-to-bottom (to reveal the new answer), regardless
-# of which input method triggered it.
-#
-# This block is ported near-verbatim from streamlit_app.py rather than
-# folded into effects_v3.py: it's tightly coupled to st.session_state/rerun
-# timing and, unlike the cursor-glow/scroll-reveal JS, is *meant* to
-# re-attach and re-run fresh on every single rerun — a different lifecycle
-# need from the "attach exactly once" effects in effects_v3.py.
-if not st.session_state.messages:
-    components.html(
-        """
-        <script>
-        function scrollTop() {
-            const doc = window.parent.document;
-            const main = doc.querySelector('section.stMain');
-            if (main) { main.scrollTop = 0; }
-            doc.documentElement.scrollTop = 0;
-            doc.body.scrollTop = 0;
-        }
-        [50, 300, 800, 1500, 3000].forEach(t => setTimeout(scrollTop, t));
-        </script>
-        """,
-        height=0,
-    )
-elif st.session_state.pop("scroll_to_answer", False):
-    # Scroll so the question just asked sits at the top of the view, with the
-    # answer visible right below it — not scrolled all the way to the bottom,
-    # which would hide the start of a long answer above the fold. Streamlit's
-    # own built-in scroll-to-bottom (tied to chat_input) wins any one-shot or
-    # observer-based race — it seems to re-assert itself at least once after
-    # the script finishes, on a schedule we can't hook into. So we keep
-    # re-applying our position on a tight interval for several seconds —
-    # whenever Streamlit's own scroll fires, our next tick (within 200ms)
-    # corrects it back. But that must stop the instant the user actually
-    # tries to scroll themselves (wheel/touch/keyboard), or it fights them —
-    # only our own programmatic scrollIntoView calls should be ignored.
-    components.html(
-        """
-        <script>
-        function scrollToQuestion() {
-            const doc = window.parent.document;
-            const messages = doc.querySelectorAll('[data-testid="stChatMessage"]');
-            if (messages.length === 0) return;
-            const idx = messages.length >= 2 ? messages.length - 2 : 0;
-            messages[idx].scrollIntoView({ block: "start", behavior: "auto" });
-        }
-        const mainDoc = window.parent.document;
-        const target = mainDoc.querySelector('section.stMain') || mainDoc.body;
-        let cancelled = false;
-        function cancel() { cancelled = true; }
-        target.addEventListener('wheel', cancel, { once: true, passive: true });
-        target.addEventListener('touchmove', cancel, { once: true, passive: true });
-        target.addEventListener('keydown', cancel, { once: true });
-        scrollToQuestion();
-        const intervalId = setInterval(() => {
-            if (cancelled) { clearInterval(intervalId); return; }
-            scrollToQuestion();
-        }, 200);
-        setTimeout(() => { cancelled = true; clearInterval(intervalId); }, 45000);
-        </script>
-        """,
-        height=0,
-    )
+# The top of the page when it opens, or the latest question with its answer below it.
+hold_page(bool(st.session_state.messages))
