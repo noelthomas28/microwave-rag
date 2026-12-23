@@ -34,7 +34,7 @@ venv/bin/python -c "import sys; sys.path.insert(0, 'app'); import rag_engine as 
 ```
 
 **The paid checks spend the same OpenAI credit that the live app runs on.** Testing has emptied it once, and the app could not answer.
-Ask before running more than one round, and don't run more than two groups of tests at once (limit: 2 million tokens a minute).
+Say what a round will cost and ask before running it. Don't run more than two groups of tests at once (limit: 2 million tokens a minute).
 
 Needs `OPENAI_API_KEY` in `.env` (local) or in Streamlit's secrets (live); see `get_secret()`. An optional `APP_PIN` turns on a PIN page.
 
@@ -64,14 +64,27 @@ process, and an imported module runs only the first time, which gave a blank pag
 2. **`_fit()`** is the one check before a stored answer is shown. It returns all of it, only the parts that answer a narrow question
    ("baby's bottle?" gets that paragraph, and a button to the whole answer), or nothing, and then the question is thought through.
    `ALWAYS_WHOLE` answers (smoke and fire) are never cut. `MORE_ABOUT` says where to look when LG's recipe leaves something open.
+   A question about two codes ("CH10 or CH15?") never gets a paragraph about only one of them; it is thought through, so both are compared.
 3. **`checked_answer()`** shows stored text as it is, without AI, within a few seconds.
-4. **`think_it_through()`** is for everything else, 20 to 30 seconds: look up facts, draft, list what the reader would ask next and any
+4. **`think_it_through()`** is for everything else, about 20 to 35 seconds: look up facts, draft, list what the reader would ask next and any
    mistakes, look those up, write again. It stops when nothing is left, after `MAX_ROUNDS`, or after `TIME_LIMIT` seconds.
    Then `check()` compares every code, button, temperature, power, weight and time with the facts. If that keeps failing, the app
    shows the facts themselves (`plain_facts()`).
 5. **`in_malayalam()`** translates what isn't stored in Malayalam. `_lost()` makes sure that no code, button or number goes missing.
 
 The answer is a dict: `answer`, `sources`, `next` (questions offered as buttons), `labels`, `language`, and `english` for a Malayalam answer.
+
+### Which AI model does what
+
+| Constant in `rag_engine.py` | Model | Used for |
+|---|---|---|
+| `SMALL_MODEL` | `gpt-6-luna` | Reading every question, choosing which parts fit, listing next questions and mistakes |
+| `ANSWER_MODEL` | `gpt-6.1-terra` | Writing the answers that aren't stored, and translating into Malayalam |
+| `EMBEDDING_MODEL` | `text-embedding-3-small` | The index. Changing it means embedding everything again |
+| `TRANSCRIPTION_MODEL` | `gpt-transcribe` | Voice questions |
+
+All text calls go through `ask()`, so changing a model or provider is contained there. A common question costs about 0.03 US cents, a thought-through
+one about 2.5. Terra writes because Luna once put a cooking step in the wrong order. After changing a model, run `--routes` and `--think`.
 
 ### When OpenAI is down or out of credit (`offline_answer`)
 
@@ -91,6 +104,8 @@ Reciprocal Rank Fusion. Only new or changed passages are embedded again. If that
 - The language is kept in the address (`?language=മലയാളം`), so a home-screen shortcut opens in the language it was saved in.
 - "What are you cooking?" and the PIN are forms, so Enter works on a phone.
 - Errors are put into plain words (`problem_text()`), with a stored answer below them.
+- The scripts are added with `st.components.v1.html`, which Streamlit is removing. `requirements.txt` pins a version that still has it (1.59.1), so
+  replace those calls (with `st.iframe`) before moving to a newer Streamlit.
 
 ## Changing what the app says
 
@@ -115,10 +130,9 @@ same answers. (The dated folder below is the exception: it has its own.) `v1` an
 6 January 2027, so `synthesize_speech()` returns nothing). Versions are numbered
 (`v1`, `v2`, `v3`, ...) in the order they were built; whichever one is current lives directly
 under `app/` and is what `app/streamlit_app.py` (the deployment shim, see "Architecture") runs.
-Superseded versions move into `app/archived/` and are no longer imported by anything live —
-they're kept only for reference/rollback, and are still directly runnable
-(`streamlit run app/archived/streamlit_app_vN.py`) since each carries a small `sys.path` bootstrap
-so it can still find `rag_engine.py` up in `app/`.
+Nothing live imports the versions in `app/archived/`: they're kept only for reference/rollback. `v1` and `v2` are single files, and each
+carries a small `sys.path` bootstrap to find `rag_engine.py` up in `app/`. From 4 August 2026 on, a version is archived as a
+complete dated folder instead (see "Publishing a big change" below).
 
 - **`app/streamlit_app_v3.py`** (current) / **`app/theme_v3.py`** / **`app/effects_v3.py`** — a
   fuller Apple/Google-Antigravity-inspired redesign: a full-bleed hero landing moment, a
@@ -161,11 +175,30 @@ as in `2026-08-04`. Build a `v4` beside the current version under `app/` without
 Streamlit Community Cloud runs `app/streamlit_app.py` from `main`: **a push to `main` is what makes a change live.** Then reboot the app from its
 "Manage app" menu, because Streamlit keeps imported files and data in memory. GitHub Codespaces uses the same entry point
 (`.devcontainer/devcontainer.json`). The app sleeps after 12 hours without visitors, and wakes up at the press of a button.
+`.github/workflows/keep-alive.yml` was meant to prevent that, but it doesn't work and is switched off on GitHub.
 
-OpenAI retires models, and the app stops answering when it does. The models are at the top of `rag_engine.py` (`ANSWER_MODEL`, `SMALL_MODEL`),
+- Commit and push only when the owner asks. The repository is public: no keys, no private details.
+- Before a push: both free checks, and archive the live version if the change is big (see "UI versions").
+- After the reboot, which the owner does: ask the live app about smoky paneer, a vanilla cake and "CH10 or CH15?", and one question in Malayalam.
+
+OpenAI retires models, and the app stops answering when it does. The models are at the top of `rag_engine.py` (see "Which AI model does what"),
 with a link to the shutdown dates.
 
 ## Data
 
 `data/*.pdf` (LG's manuals) are gitignored and exist only on the developer's computer. Everything made from them is committed: `codes.json`,
 `faiss_index.bin`, `chunks.pkl`. The live app never needs the PDFs. If the index must be rebuilt from nothing, do it on a computer that has them.
+
+## Where things stand (23 December 2026)
+
+The answers are finished and live. Still open:
+
+- **Not tried on a real phone:** voice questions, spoken Malayalam and reading aloud. A phone may have no Malayalam voice.
+- **Malayalam:** no fluent speaker has read `data/answers_ml.md` yet.
+- **The exact model is unknown.** Only CH2, CH22 and CH23 depend on it (rotating rod or not), so the app shows both versions.
+- **CH1 for smoky paneer** follows LG's recipe, but nobody has test-cooked it since the answer was written.
+
+Planned next, in this order: new features (first, how the app picks its AI model), then a new design and a phone app that replaces Streamlit. So keep
+new logic out of the Streamlit files, and don't polish the current screen. A phone app must never contain the OpenAI key.
+
+Update this section when one of these changes.
