@@ -1,7 +1,7 @@
 """
 Checks the answers people see. Run from the project folder:
 
-    venv/bin/python tests/check_answers.py --free    the ready answers, and the backup for when OpenAI is down: nothing to pay (a few seconds)
+    venv/bin/python tests/check_answers.py --free    the ready answers, step-by-step cooking, and what happens when OpenAI is down: nothing to pay (a few seconds)
     venv/bin/python tests/check_answers.py --routes  also asks the app about 155 questions: does each open the right answer? (about a minute, 5 US cents)
     venv/bin/python tests/check_answers.py --think   also has 8 questions worked out from the facts (about a minute, 20 US cents)
     venv/bin/python tests/check_answers.py           all of it
@@ -14,17 +14,26 @@ Add --show to print the answers that the AI wrote.
 import ast
 import contextlib
 import io
+import json
 import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import openai
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "app"))
 import codes  # noqa: E402
+import cook  # noqa: E402
+import diary  # noqa: E402
 import facts  # noqa: E402
 import rag_engine as engine  # noqa: E402
+import share  # noqa: E402
 from screen_text import TEXT  # noqa: E402
 
 problems = []
@@ -278,6 +287,149 @@ for reading, verdicts, wanted in (
     check(got == wanted, f"{reading['question']!r}, read as {reading['kind']} {verdicts}: opens {got}, not {wanted}")
 
 
+# ------------------------------------------------------------
+# 2a. Cooking one step at a time: nothing lost, nothing out of order, and the right thing to wait for
+# ------------------------------------------------------------
+
+def words_of(text):
+    return re.sub(r"(?m)^\d+\. |[\s*]", "", text)
+
+
+NO_STEPS = {"CC8", "CC9", "CF9", "UC2", "UC3", "UC4", "UC5"}      # too short to cut up, or not one recipe
+for name in [*READY, *codes.BY_CODE]:
+    for version in cook.recipe(name):
+        if name in codes.BY_CODE:      # the Malayalam is made from this, so it must give the same screens
+            of = lambda text: [[(s["english"], s["wait"]) for s in guide["steps"]] for guide in cook.guides(text, names=[name])]  # noqa: E731
+            check(of(version["english"]) == of(cook.cut_up(version["english"])), f"{name}: other screens after cut_up")
+        for shown in filter(None, (version["english"], version["malayalam"])):
+            found = cook.guides(version["english"], shown, [name])
+            check(name in READY or bool(found) == (name not in NO_STEPS), f"{name}: has {len(found)} recipes to show step by step")
+            for block in shown.split("\n\n") if found else []:
+                screens = " ".join("\n".join([guide["title"], *guide["before"], *(f"{s['section']} {s['text'].split(chr(10) * 2)[0]}" for s in guide["steps"]), *guide["after"]]) for guide in found)
+                steps = [step for step in block.split("\n") if re.match(r"\d+\. ", step)] or [block]
+                lost = [step for step in steps if words_of(step).strip(".:") not in words_of(screens) and block not in ("---", "**Steps**") and step.strip("*. :") not in ("Cook", "പാചകം ചെയ്യുക")]
+                heading = cook._heading(block, 1) and len(found) == 1
+                check(not lost or heading, f"{name}: step by step loses {lost[:1]}")
+            for guide in found:
+                together = words_of("".join(s["text"].split("\n\n")[0] for s in guide["steps"]))
+                check(together in words_of(shown) or len(found) > 1 or name in ("vanilla-cake", "chocolate-cake", "eggless-cake"), f"{name}: the steps are in another order")
+                for step, after in zip(guide["steps"], [*guide["steps"][1:], None]):
+                    begins = after["english"][:70] if after else ""
+                    check(step["wait"] != "beep" or re.search(r"(?i)beep", begins), f"{name}: waits for a beep before {begins!r}")
+                    check(not re.search(r"\*\*It beeps", begins) or step["wait"] == "beep", f"{name}: does not wait for the beep before {begins!r}")
+                    check(len(step["text"].split()) <= 110, f"{name}: a step too long for one screen, {len(step['text'].split())} words")
+            check(shown is not version["malayalam"] or all(MALAYALAM.search(s["text"]) for guide in found for s in guide["steps"]), f"{name}: a step in English among the Malayalam ones")
+WAITS = {"smoky-paneer": "next next beep beep end next", "vanilla-cake": "next next next next next next beep next end next next", "smoky-chicken": "next next next next next next beep end next",
+         "chocolate-cake": "next next next next next next next beep next end next next", "eggless-cake": "next next next next next next beep end next",
+         "plum-cake": "next next next next beep next next end", "own-cake": "next next next next beep next next end", "CH1": None, "CH15": None, "CH10": None}
+for name, wanted in WAITS.items():
+    got = " ".join(step["wait"] for step in cook.guides(cook.recipe(name)[0]["english"], names=[name])[0]["steps"])
+    if wanted:
+        check(got == wanted, f"{name}: waits for {got}")
+    else:
+        check(got.count("beep") == len(codes.beeps(codes.BY_CODE[name][0])) and "end" in got, f"{name}: waits for {got}")
+paneer = cook.guides(cook.recipe("smoky-paneer")[0]["english"])[0]["steps"]
+got = [cook.after_a_beep(paneer, number) for number in range(8)]
+check(got == [(None, None), (None, None), (None, None), (4, None), (5, 4), (6, 5), (None, None), (None, None)], f"it beeped while making paneer: {got}")
+written = "**Yes.**\n\n**How do I start it?**\n1. Put it in.\n2. Press **START**.\n3. At the first beep, turn it.\n4. Press **START**.\n5. At the final chime, the screen says End.\n\n**Still raw?**\n1. Press **Grill/Combi.** once.\n2. Press **START**."
+got = [[step["wait"] for step in guide["steps"]] for guide in cook.guides(written + "\n\nDone.")]
+check(len(got) == 2 and got[0] == ["next", "beep", "next", "end", "next"], f"an answer by the AI: waits for {got}")
+check(not cook.guides(facts.answer_text("smoke-fire"), names=["smoke-fire"]), "smoke and fire must never be cut into steps")
+
+# ------------------------------------------------------------
+# 2b. The AI's helpers, with made-up replies: stand-in, daily limit, second reading, photo, WhatsApp, messages
+# ------------------------------------------------------------
+
+def with_models(replies, work):
+    """Runs `work` with made-up models: replies(model name, request) returns the JSON or raises an error. Returns (its result or error, the models asked)."""
+    asked = []
+
+    class Made:
+        chat = completions = property(lambda self: self)
+
+        def with_options(self, **_):
+            return self
+
+        def create(self, **request):
+            asked.append(request["model"])
+            text = json.dumps(replies(request["model"], request))
+            usage = SimpleNamespace(prompt_tokens=1_000, completion_tokens=100, prompt_tokens_details=SimpleNamespace(cached_tokens=0))
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=text))], usage=usage)
+
+    real, engine.client = engine.client, Made()
+    engine._resting.clear()
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return work(), asked
+    except Exception as error:
+        return error, asked
+    finally:
+        engine.client = real
+        engine._resting.clear()
+        engine._costs.clear()
+
+
+def broken(kind, status, text):
+    return kind(text, response=httpx.Response(status, request=httpx.Request("POST", "https://example.com")), body=None)
+
+
+def small_model_fails(error):
+    def replies(model, request):
+        if model == engine.SMALL_MODEL:
+            raise error
+        return {"there": "yes"}
+    return replies
+
+
+hello = lambda: engine.ask(engine.SMALL_MODEL, "", "", {"there": ("yes", "no")})  # noqa: E731
+check(all(m in engine.PRICES and m in engine.STAND_IN and engine.STAND_IN[m] != m for m in (engine.SMALL_MODEL, engine.ANSWER_MODEL, engine.STRONG_MODEL, engine.TRANSLATION_MODEL)), "a model without a price or a stand-in")
+got, asked = with_models(small_model_fails(broken(openai.NotFoundError, 404, "switched off")), lambda: (hello(), hello())[1])
+check(got == {"there": "yes"} and asked == [engine.SMALL_MODEL] + 2 * [engine.STAND_IN[engine.SMALL_MODEL]], f"a model that was switched off: {got}, asked {asked}")
+got, asked = with_models(small_model_fails(openai.APITimeoutError(httpx.Request("POST", "https://example.com"))), hello)
+check(got == {"there": "yes"}, f"a model that doesn't answer: {got}, asked {asked}")
+for error in (broken(openai.RateLimitError, 429, "insufficient_quota"), broken(openai.AuthenticationError, 401, "wrong key")):
+    got, asked = with_models(small_model_fails(error), hello)
+    check(got is error and len(asked) == 1, f"{error}: asked {asked}")
+
+
+def after_spending(dollars, work):
+    def spend_first():
+        engine._costs.append((engine._today(), dollars))
+        return work()
+    return with_models(lambda *_: {"there": "yes"}, spend_first)
+
+
+longer = lambda: engine.think_it_through({"question": "", "codes": [], "ready": "", "next": []}, (None, None, None))  # noqa: E731
+check(after_spending(engine.DAILY_LIMIT * 1.1, hello)[0] == {"there": "yes"}, "at the daily limit, questions must still be read, so that the stored answers open")
+check(isinstance(after_spending(engine.DAILY_LIMIT * 1.1, longer)[0], engine.DailyLimit), "the daily limit doesn't stop new answers")
+check(isinstance(after_spending(engine.DAILY_LIMIT * 2.1, hello)[0], engine.DailyLimit), "twice the daily limit doesn't stop everything")
+
+reading = {"question": "How do I heat rice?", "kind": "ready", "ready": "reheat", "codes": [], "group": "", "weight": "", "next": [], "reply": ""}
+miss = [{"question": "How do I heat rice?", "answer": "...", "opened": ["reheat"]}]
+got, asked = with_models(lambda *_: reading, lambda: engine.understand("How do I reheat food?", missed=miss))
+check(got["kind"] == "other" and asked == [engine.STRONG_MODEL], f"'This is not what I asked' opens the same answer again: {got}, asked {asked}")
+got, asked = with_models(lambda model, _: {**reading, "ready": "defrost"} if model == engine.STRONG_MODEL else {"general": "yes", "says_it": "yes", "parts": [1], "missing": ""},
+                         lambda: engine.understand("how to heat ice chicken", missed=miss))
+check((got["kind"], got["ready"]) == ("ready", "defrost"), f"'This is not what I asked' can't open another stored answer: {got}")
+
+taken = io.BytesIO()
+picture = Image.new("RGB", (4000, 3000), "white")
+exif = Image.Exif()
+exif[0x8825] = {1: "N", 2: (9.0, 30.0, 0.0)}        # where it was taken
+picture.save(taken, "JPEG", exif=exif)
+small = Image.open(io.BytesIO(engine._smaller(io.BytesIO(taken.getvalue()))))
+check(max(small.size) == engine.PHOTO_SIZE and not small.getexif(), f"a photo keeps {dict(small.getexif())} and is {small.size}")
+for asks, wanted in (("cooked", r"check that chicken is cooked right through"), ("dish", r"how do I test it"), ("other", r"^What is Pr-H\?$")):
+    got, asked = with_models(lambda *_: {"clear": "yes", "sees": "x", "asks": asks, "thing": "chicken", "question": "What is Pr-H?"}, lambda: engine.read_photo(io.BytesIO(taken.getvalue())))
+    check(re.search(wanted, got["question"]), f"a photo ({asks}) asks {got}")
+
+text = share.whatsapp_text("Q", "### CH1: Tikka\n\n**Use *it***\n\n| From | Set |\n|---|---|\n| Rice | **2** |")
+check("*CH1: Tikka*" in text and "Rice: *2*" in text and "|" not in text and "#" not in text, f"WhatsApp shows {text!r}")
+check(max(len(share.whatsapp_link("Q", facts.answer_text(name, language))) for name in READY for language in ("en", "ml")) < 30_000, "an answer is too long for WhatsApp")
+check(diary.when_and_where("Asia/Kolkata", "Mozilla/5.0 (Linux; Android 14)", 0) == "5:30 am in India, Android phone", "the wake-up message is wrong")
+check(diary.when_and_where(None, "", 0) == "5:30 am India time, another device" == diary.when_and_where("Nowhere/Town", "", 0), "without a time zone, the wake-up message fails")
+
+
 def route(question, history):
     seen = engine.understand(question, [{"role": role, "content": text} for role, text in history])
     kind = seen["kind"]
@@ -309,7 +461,7 @@ def slips(test, row):
 
 
 # ------------------------------------------------------------
-# 2b. Straight to the point: what the first lines of the answer must say, so that nobody
+# 2c. Straight to the point: what the first lines of the answer must say, so that nobody
 #     has to search for it, or takes the beginning of a longer answer for theirs
 # ------------------------------------------------------------
 TOP = 260       # letters

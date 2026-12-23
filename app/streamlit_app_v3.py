@@ -1,20 +1,28 @@
 import random
+from io import BytesIO
 
 import streamlit as st
 import streamlit.components.v1 as components
 from openai import APIConnectionError, AuthenticationError, RateLimitError
 
 import codes
+import diary
 import facts
+import steps_v3 as steps
 from rag_engine import (
-    load_or_build_index,
+    DailyLimit,
+    answer_photo,
     answer_question,
-    offline_answer,
+    as_buttons,
     get_secret,
+    load_or_build_index,
+    nearest,
+    offline_answer,
     transcribe_audio,
 )
 from read_aloud import read_aloud_button
 from screen_text import TEXT
+from share import whatsapp_link
 from theme_v3 import inject_theme_v2
 from effects_v3 import inject_cursor_effects, inject_scroll_reveal
 
@@ -24,6 +32,9 @@ st.set_page_config(
     layout="centered",
     initial_sidebar_state="auto",  # open on a computer; closed on a phone, where it covers the page
 )
+
+# Tells Noel's phone that the app woke up, and when it goes back to sleep. Only if NTFY_TOPIC is set.
+diary.visit(get_secret("NTFY_TOPIC"), st.context.timezone, st.context.headers.get("User-Agent") or "")
 
 # -----------------------------
 # Optional PIN gate (set APP_PIN as a secret/env var to enable)
@@ -132,6 +143,7 @@ _daily_tip = say(random.choice([name for name in TEXT if name.startswith("tip_")
 
 
 def start_again():
+    steps.close()
     st.session_state.messages = []
     st.session_state.conversation = st.session_state.get("conversation", 0) + 1
 
@@ -179,6 +191,97 @@ faiss_index, bm25_index, chunks = load_system()
 # -----------------------------
 if "messages" not in st.session_state:
     st.session_state.messages = []
+
+# -----------------------------
+# Scroll management
+# -----------------------------
+# We want the top of the page when it opens, and otherwise the latest question with its
+# answer (or the "Reading your question…" note) right below it. Things on the page still
+# appear and grow, so it is held in that place until the reader touches it, or for 10 seconds.
+#
+# `moment` changes with every new conversation, question, answer and cooking step. A moment that is over
+# is never held again, so a rerun (choosing a code, say) doesn't move the page.
+def hold_page(at_question):
+    cooking = steps.current()
+    moment = f"{st.session_state.get('conversation', 0)}-{len(st.session_state.messages)}"
+    if cooking and not cooking["aside"]:
+        moment += f"-{cooking['name']}-{cooking['step']}-{cooking['weight']}"
+    components.html(
+        """
+        <script>
+        const page = window.parent, doc = page.document, moment = "__MOMENT__";
+        const place = Object.getOwnPropertyDescriptor(page.Element.prototype, "scrollTop");
+        if (page.lastMoment !== moment) {
+            let over = false, looks = 100;  // 10 seconds of looking at the page: a page opened in the background waits
+            const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
+            // On a phone the side menu covers the page: close it when something new is on the page.
+            const menu = page.innerWidth < 768 && doc.querySelector('[data-testid="stSidebar"][aria-expanded="true"]');
+            if (menu) menu.querySelector('[data-testid="stSidebarCollapseButton"] button').click();
+            function hold() {
+                const main = doc.querySelector("section.stMain");
+                if (over || !main) return;
+                let goal = 0;
+                if (__AT_QUESTION__) {
+                    const messages = doc.querySelectorAll('[data-testid="stChatMessage"]');
+                    const question = messages[Math.max(0, messages.length - 2)];
+                    if (!question) return;
+                    const below = question.getBoundingClientRect().top - main.getBoundingClientRect().top - 64;  // 64: the header
+                    goal = Math.max(0, Math.min(main.scrollTop + below, main.scrollHeight - main.clientHeight));
+                }
+                if (Math.abs(main.scrollTop - goal) >= 2) place.set.call(main, goal);
+            }
+            function finish(event) {
+                if (event && !event.isTrusted) return;  // our own "wheel" event
+                over = true;
+                page.lastMoment = moment;
+                clearInterval(timer);
+                doc.removeEventListener("scroll", hold, true);
+                touches.forEach(name => doc.removeEventListener(name, finish, true));
+            }
+            const timer = setInterval(() => {
+                hold();
+                if (doc.visibilityState === "visible" && doc.querySelector("section.stMain") && --looks <= 0) finish();
+            }, 100);
+            doc.addEventListener("scroll", hold, true);
+            touches.forEach(name => doc.addEventListener(name, finish, {capture: true, passive: true}));
+            hold();
+        }
+        </script>
+        """.replace("__MOMENT__", moment).replace("__AT_QUESTION__", "true" if at_question else "false"),
+        height=0,
+    )
+
+# -----------------------------
+# The box to ask in: typing, the microphone and a photo, always at the bottom of the screen
+# -----------------------------
+def ask_box(placeholder):
+    """What they sent: {"text", "photo", "audio"}, or None."""
+    sent = st.chat_input(placeholder, accept_file=True, file_type=["jpg", "jpeg", "png", "webp"], accept_audio=True, max_upload_size=25)
+    return sent and {"text": (sent.text or "").strip(), "photo": sent.files[0].getvalue() if sent.files else None, "audio": sent.audio.getvalue() if sent.audio else None}
+
+
+# -----------------------------
+# Cooking one step at a time: a screen of its own, until they ask something
+# -----------------------------
+cooking = steps.current()
+if cooking and not cooking["aside"]:
+    steps.show(language, say)
+    sent = ask_box(say("cook_ask"))
+    if sent:
+        cooking["aside"] = True
+        st.session_state.sent = sent
+        st.rerun()
+    hold_page(at_question=False)
+    st.stop()
+
+
+def back_to_the_steps(place):
+    """A button back to the recipe, if one is waiting."""
+    if steps.current() and st.button(steps.return_label(say), type="primary", width="stretch", key=f"return_{place}"):
+        steps.current()["aside"] = False
+        st.session_state.read_this_step = True
+        st.rerun()
+
 
 # -----------------------------
 # Full-bleed hero / landing moment
@@ -300,8 +403,15 @@ def show_sources(sources):
 
 for _i, message in enumerate(st.session_state.messages):
     with st.chat_message(message["role"], avatar=CHAT_AVATARS.get(message["role"])):
+        if message.get("photo"):
+            st.image(message["photo"], width=220)
+        if message.get("note"):
+            st.info(message["note"])
         st.markdown(message["content"])
         if message["role"] == "assistant":
+            if message.get("cook") and message["cook"] != (steps.current() or {}).get("name") and st.button(say("cook"), type="primary", width="stretch", key=f"cook_{_i}"):
+                steps.begin(message["cook"])
+                st.rerun()
             if message.get("english"):
                 with st.expander(say("in_english")):
                     st.markdown(message["english"])
@@ -314,6 +424,7 @@ for _i, message in enumerate(st.session_state.messages):
                 lang=message["language"],
                 autoplay=is_latest and st.session_state.get("autoplay_last_answer", False),
             )
+            st.link_button(say("whatsapp"), whatsapp_link(st.session_state.messages[message.get("from", _i - 1)]["content"], message["content"]), type="tertiary")
 
 # An answer should only start reading itself once, right after it appears — not on
 # every later rerun (e.g. clicking an unrelated button would otherwise replay it).
@@ -324,11 +435,16 @@ st.session_state.autoplay_last_answer = False
 # -----------------------------
 _last = st.session_state.messages[-1] if st.session_state.messages else None
 if _last and _last["role"] == "assistant":
+    back_to_the_steps("below")
     if _last["next"]:
         st.caption(say("next_title"))
     for _i, (question, label) in enumerate(_last["next"]):
         if st.button(f"💬 {label}", width="stretch", key=f"next_btn_{_i}"):
             ask(question, label)
+    if _last.get("asked") and not _last.get("gave_up"):
+        if st.button(say("missed"), width="stretch", key="missed_btn"):
+            st.session_state.pending_miss = True
+            st.rerun()
     if _last["question"]:
         if st.button(say("detail"), width="stretch", key="detail_btn", type="tertiary"):
             st.session_state.pending_detail_question = _last["question"]
@@ -342,114 +458,58 @@ pending_question = st.session_state.pop("pending_question", None)
 pending_detail_question = st.session_state.pop("pending_detail_question", None)
 
 # -----------------------------
-# Voice input
+# What they asked now
 # -----------------------------
-if "audio_key_counter" not in st.session_state:
-    st.session_state.audio_key_counter = 0
+sent = st.session_state.pop("sent", None) or ask_box(say("placeholder"))
+pending_miss = st.session_state.pop("pending_miss", False)
 
-st.markdown(f'<div class="section-label">{say("voice_title")}</div>', unsafe_allow_html=True)
-audio_value = st.audio_input(
-    say("voice_label"),
-    label_visibility="collapsed",
-    key=f"audio_input_{st.session_state.audio_key_counter}",
-)
 
-if audio_value is not None:
+def add_answer(content, **more):
+    """An answer in the conversation. It is drawn by "Display conversation history" after the next st.rerun()."""
+    st.session_state.messages.append({"role": "assistant", "content": content, "english": None, "language": language, "question": None, "sources": [], "next": [], **more})
+
+
+if sent and sent["audio"]:
     with st.spinner(say("voice_wait")):
         try:
-            transcribed = transcribe_audio(audio_value)
+            sent["text"] = f"{sent['text']} {transcribe_audio(('question.wav', sent['audio']))}".strip()
         except Exception as error:
             print(f"VOICE PROBLEM: {type(error).__name__}: {error}")
-            transcribed = None
+    if not sent["text"] and not sent["photo"]:
+        st.session_state.messages.append({"role": "user", "content": "🎤"})
+        add_answer(say("voice_problem"))
+        st.rerun()
 
-    st.session_state.audio_key_counter += 1  # clear the recorder after one attempt
-
-    if transcribed and transcribed.strip():
-        ask(transcribed.strip())
-    else:
-        st.error(say("voice_problem"))
-
-# -----------------------------
-# Chat input
-# -----------------------------
-typed_prompt = st.chat_input(say("placeholder"))
-
+photo, missed, first_words = None, [], None
 detail_level = "normal"
 query_for_engine = None
 
-if pending_detail_question:
+if pending_miss and _last:
+    prompt = say("missed")
+    query_for_engine = first_words = _last["asked"]
+    missed = [*_last.get("missed", []), {"question": _last["question"] or "", "answer": _last["english"] or _last["content"], "opened": _last.get("opened") or []}]
+elif pending_detail_question:
     prompt = say("detail_question")
     detail_level = "detailed"
     query_for_engine = pending_detail_question
+    first_words = _last.get("asked") if _last else None
 elif pending_question:
     query_for_engine, prompt = pending_question
-elif typed_prompt:
-    prompt = typed_prompt
-    query_for_engine = typed_prompt
+elif sent and (sent["text"] or sent["photo"]):
+    query_for_engine, photo = sent["text"], sent["photo"]
+    prompt = sent["text"] or say("photo_sent")
 else:
     prompt = None
-
-# -----------------------------
-# Scroll management
-# -----------------------------
-# We want the top of the page when it opens, and otherwise the latest question with its
-# answer (or the "Reading your question…" note) right below it. Things on the page still
-# appear and grow, so it is held in that place until the reader touches it, or for 10 seconds.
-#
-# `moment` changes with every new conversation, question and answer. A moment that is over
-# is never held again, so a rerun (choosing a code, say) doesn't move the page.
-def hold_page(at_question):
-    moment = f"{st.session_state.get('conversation', 0)}-{len(st.session_state.messages)}"
-    components.html(
-        """
-        <script>
-        const page = window.parent, doc = page.document, moment = "__MOMENT__";
-        const place = Object.getOwnPropertyDescriptor(page.Element.prototype, "scrollTop");
-        if (page.lastMoment !== moment) {
-            let over = false, looks = 100;  // 10 seconds of looking at the page: a page opened in the background waits
-            const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
-            // On a phone the side menu covers the page: close it when something new is on the page.
-            const menu = page.innerWidth < 768 && doc.querySelector('[data-testid="stSidebar"][aria-expanded="true"]');
-            if (menu) menu.querySelector('[data-testid="stSidebarCollapseButton"] button').click();
-            function hold() {
-                const main = doc.querySelector("section.stMain");
-                if (over || !main) return;
-                let goal = 0;
-                if (__AT_QUESTION__) {
-                    const messages = doc.querySelectorAll('[data-testid="stChatMessage"]');
-                    const question = messages[Math.max(0, messages.length - 2)];
-                    if (!question) return;
-                    const below = question.getBoundingClientRect().top - main.getBoundingClientRect().top - 64;  // 64: the header
-                    goal = Math.max(0, Math.min(main.scrollTop + below, main.scrollHeight - main.clientHeight));
-                }
-                if (Math.abs(main.scrollTop - goal) >= 2) place.set.call(main, goal);
-            }
-            function finish(event) {
-                if (event && !event.isTrusted) return;  // our own "wheel" event
-                over = true;
-                page.lastMoment = moment;
-                clearInterval(timer);
-                doc.removeEventListener("scroll", hold, true);
-                touches.forEach(name => doc.removeEventListener(name, finish, true));
-            }
-            const timer = setInterval(() => {
-                hold();
-                if (doc.visibilityState === "visible" && doc.querySelector("section.stMain") && --looks <= 0) finish();
-            }, 100);
-            doc.addEventListener("scroll", hold, true);
-            touches.forEach(name => doc.addEventListener(name, finish, {capture: true, passive: true}));
-            hold();
-        }
-        </script>
-        """.replace("__MOMENT__", moment).replace("__AT_QUESTION__", "true" if at_question else "false"),
-        height=0,
-    )
 
 # -----------------------------
 # Process question
 # -----------------------------
 def problem_text(error):
     """What went wrong, in plain words."""
+    if isinstance(error, DailyLimit):
+        return say("problem_limit")
+    if photo and isinstance(error, OSError):      # not a picture that can be opened
+        return say("photo_problem")
     if isinstance(error, AuthenticationError):
         return say("problem_key")
     if isinstance(error, RateLimitError):
@@ -460,45 +520,64 @@ def problem_text(error):
 
 
 if prompt:
-    history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
-    st.session_state.messages.append({"role": "user", "content": prompt})
+    before = st.session_state.messages[:_last["from"]] if missed else st.session_state.messages      # a question that is read again: only what came before it
+    history = [{"role": m["role"], "content": m["english"] if m.get("english") else m["content"]} for m in before]
+    asked_at = len(before)
+    if steps.current():
+        history.append({"role": "assistant", "content": steps.where_they_are(language, say)})
+    st.session_state.messages.append({"role": "user", "content": prompt, "photo": photo})
+
+    if len(missed) > 1:      # wrong twice: guessing on doesn't help
+        shown = {name for m in missed for name in m["opened"]}
+        questions, labels = as_buttons([name for name in nearest(query_for_engine) if name not in shown], language)
+        add_answer(say("give_up"), next=list(zip(questions, labels)), asked=query_for_engine, gave_up=True, **{"from": _last["from"]})
+        st.rerun()
 
     with st.chat_message("user"):
+        if photo:
+            st.image(photo, width=220)
         st.markdown(prompt)
 
     with st.chat_message("assistant", avatar=CHAT_AVATARS.get("assistant")):
         working = st.status(say("understand"))
         hold_page(at_question=True)
         try:
-            result = answer_question(
-                query=query_for_engine,
-                chunks=chunks,
-                faiss_index=faiss_index,
-                bm25_index=bm25_index,
-                detail_level=detail_level,
-                history=history,
-                language=language,
-                progress=lambda step: working.update(label=say(step)),
-            )
+            common = {"chunks": chunks, "faiss_index": faiss_index, "bm25_index": bm25_index, "history": history, "language": language,
+                      "progress": lambda step: working.update(label=say(step))}
+            if photo:
+                result = answer_photo(BytesIO(photo), query_for_engine, **common)
+                result["answer"] = result["answer"] or say("photo_unclear")
+            else:
+                result = answer_question(query_for_engine, detail_level=detail_level, missed=missed, **common)
             succeeded = True
         except Exception as error:
             print(f"PROBLEM: {type(error).__name__}: {error}")
             succeeded = False
-            saved = offline_answer(query_for_engine, language)
+            saved = offline_answer(query_for_engine, language) if query_for_engine else None
             result = saved or {"sources": [], "next": [], "language": language}
             result["answer"] = "\n\n".join([problem_text(error), *([say("saved_answer"), "---", saved["answer"]] if saved else [say("no_saved_answer")])])
 
-    # The answer itself is drawn by "Display conversation history" on the rerun below.
-    st.session_state.messages.append(
-        {
-            "role": "assistant",
-            "content": result["answer"],
-            "english": result.get("english"),
-            "language": result["language"],
-            "question": result.get("question"),
-            "sources": result["sources"],
-            "next": list(zip(result["next"], result.get("labels") or result["next"])),
-        }
+    if succeeded:
+        result = steps.what_now(result, f"{query_for_engine} {result.get('question') or ''}", language, say)
+    notes = [say("read_as").format(question=result["read_as"])] if result.get("read_as") else []
+    if result.get("sees"):
+        notes.append(say("photo_sees").format(sees=result["sees"]))
+    if result.get("test_it"):
+        notes.append(say("photo_test"))
+    add_answer(
+        result["answer"],
+        english=result.get("english"),
+        language=result["language"],
+        question=result.get("question"),
+        sources=result["sources"],
+        next=list(zip(result["next"], result.get("labels") or result["next"])),
+        note="\n\n".join(notes),
+        opened=result.get("opened"),
+        cook=steps.recipe_name(result) if succeeded else None,
+        # for "This is not what I asked": their own words, where in the conversation they were said, and the earlier tries
+        asked=result.get("asked") or first_words or query_for_engine,
+        **{"from": _last["from"] if (missed or detail_level == "detailed") and _last and "from" in _last else asked_at},
+        missed=missed,
     )
 
     st.session_state.autoplay_last_answer = succeeded and st.session_state.get("read_aloud", True)

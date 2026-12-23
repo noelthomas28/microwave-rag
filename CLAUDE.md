@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A Streamlit chat app ("Ask Your Microwave") that answers questions about an LG microwave of the MJ2887 family. Its readers are
 older, not technical, and standing in front of the microwave. Simple English by default, Malayalam as an option.
 
-Answers come from checked facts, never from the model's own knowledge: all 301 menu codes from LG's manual, about 95 facts with their
+Answers come from checked facts, never from the model's own knowledge: all 301 menu codes from LG's manual, 96 facts with their
 sources, and 34 answers written in advance. Common questions get those stored answers word for word. Only the rest is written by AI,
 from the same facts, and every code, button and number in it is checked before it is shown.
 
@@ -25,9 +25,14 @@ python app/rag_engine.py                            # questions and answers in t
 
 # Checks
 venv/bin/python tests/check_codes.py                # the 301 codes: free, a second
-venv/bin/python tests/check_answers.py --free       # ready answers, routing logic, the backup without OpenAI: free, a few seconds
+venv/bin/python tests/check_answers.py --free       # ready answers, step-by-step cooking, the backup, stand-in and limit: free, a few seconds
+venv/bin/python tests/check_screen.py                # the current screen and its buttons, as if OpenAI were down: free, a few seconds
 venv/bin/python tests/check_answers.py --routes     # does each of 155 questions open the right answer? about 5 US cents
 venv/bin/python tests/check_answers.py --think      # 8 questions worked out by the AI: about 20 US cents
+venv/bin/python tests/weekly_check.py               # does everything still work, and is a model about to be switched off? under 1 cent
+
+# The cards for the kitchen wall (cards/*.pdf), after changing one of those four answers: free, needs Chrome
+venv/bin/python tools/make_cards.py
 
 # After changing data/answers.md, data/knowledge.json or data/codes.json: update the index (well under 1 US cent)
 venv/bin/python -c "import sys; sys.path.insert(0, 'app'); import rag_engine as r; r.load_or_build_index()"
@@ -36,7 +41,8 @@ venv/bin/python -c "import sys; sys.path.insert(0, 'app'); import rag_engine as 
 **The paid checks spend the same OpenAI credit that the live app runs on.** Testing has emptied it once, and the app could not answer.
 Say what a round will cost and ask before running it. Don't run more than two groups of tests at once (limit: 2 million tokens a minute).
 
-Needs `OPENAI_API_KEY` in `.env` (local) or in Streamlit's secrets (live); see `get_secret()`. An optional `APP_PIN` turns on a PIN page.
+Needs `OPENAI_API_KEY` in `.env` (local) or in Streamlit's secrets (live); see `get_secret()`. An optional `APP_PIN` turns on a PIN page. An optional
+`NTFY_TOPIC` sends Noel a message when the app wakes up and goes to sleep (`app/diary.py`). The name works like a password: never commit or print it.
 
 ## Architecture
 
@@ -44,14 +50,17 @@ Needs `OPENAI_API_KEY` in `.env` (local) or in Streamlit's secrets (live); see `
 |---|---|
 | `app/rag_engine.py` | Answers a question. Used by every UI version |
 | `app/codes.py` | The 301 menu codes as clear cards, lists and "it beeped" steps. No AI |
+| `app/cook.py` | Cuts an answer into screens, one step at a time, and says what to wait for: next, a beep or End. No AI |
+| `app/share.py`, `app/diary.py` | An answer as a WhatsApp message; wake-up and sleep messages for Noel through ntfy |
 | `app/facts.py` | Loads the facts and ready answers, and cuts a ready answer into parts |
 | `app/manual_text.py` | Reads LG's PDF. LG prints codes in a font whose letters are stored differently ("CH2" as "CHz"); this undoes it |
 | `app/read_aloud.py` | Reads answers aloud with the phone's own voice: free, no OpenAI |
 | `app/screen_text.py` | Every word on the screen, in English and Malayalam |
 | `app/streamlit_app.py` | The deployment entry point, see below |
-| `app/streamlit_app_v3.py`, `theme_v3.py`, `effects_v3.py` | The current screen |
+| `app/streamlit_app_v3.py`, `steps_v3.py`, `theme_v3.py`, `effects_v3.py` | The current screen; `steps_v3.py` is the step-by-step part |
 | `tools/build_codes.py` | Makes `data/codes.json` from the PDF and `tools/code_notes.json` (meanings and corrections, by hand) |
 | `tools/translate.py` | Puts new or changed ready answers and code lists into Malayalam |
+| `tools/make_cards.py` | Makes the wall cards from `data/answers.md`, word for word |
 
 **`app/streamlit_app.py`** is a shim. Streamlit Community Cloud and `.devcontainer/devcontainer.json` both hardcode this filename. Its only
 job is `runpy.run_path("streamlit_app_v3.py")`. It must be `run_path`, not `import`: Streamlit reruns the file on every click within one
@@ -72,19 +81,41 @@ process, and an imported module runs only the first time, which gave a blank pag
    shows the facts themselves (`plain_facts()`).
 5. **`in_malayalam()`** translates what isn't stored in Malayalam. `_lost()` makes sure that no code, button or number goes missing.
 
-The answer is a dict: `answer`, `sources`, `next` (questions offered as buttons), `labels`, `language`, and `english` for a Malayalam answer.
+The answer is a dict: `answer`, `sources`, `next` (questions offered as buttons), `labels`, `language`, `opened` (which stored answer or codes it came
+from), and `english` for a Malayalam answer.
+
+**"This is not what I asked"** calls `answer_question(..., missed=[...])`: the strong model reads their own words again, knows the wrong reading, and never
+opens the same stored answer. After a second miss the screen stops guessing and offers the nearest questions and WhatsApp.
+
+**Photos** (`answer_photo`): the AI only says what it sees and makes a question of it; the answer comes from the same checked facts. It never judges from a
+photo whether meat is cooked or a dish is safe, but says how to test that. Photos are made smaller, without the place where they were taken.
+
+### Cooking one step at a time (`cook.py`, `steps_v3.py`)
+
+`cook.guides()` works by rule, on stored answers, codes and answers written by the AI. `--free` proves for every recipe that no words get lost and that
+each wait fits the next step. A code's card is cut
+(`cut_up()`) before it is translated, so both languages have the same screens. `NEVER` lists what must not be cut, smoke and fire above all. Where they are is kept in the address (`?cook=CH5&step=3`),
+so a locked phone comes back to the same step, for 12 hours. A question in the middle keeps the recipe waiting, and after "it beeped" the answer begins with their
+own next step (`what_now()`, `cook.after_a_beep()`).
 
 ### Which AI model does what
 
 | Constant in `rag_engine.py` | Model | Used for |
 |---|---|---|
 | `SMALL_MODEL` | `gpt-6-luna` | Reading every question, choosing which parts fit, listing next questions and mistakes |
-| `ANSWER_MODEL` | `gpt-6.1-terra` | Writing the answers that aren't stored, and translating into Malayalam |
+| `ANSWER_MODEL`, `TRANSLATION_MODEL` | `gpt-6.1-terra` | Writing the answers that aren't stored; translating into Malayalam |
+| `STRONG_MODEL` | `gpt-6.2-sol` | The hard cases: a third draft, "This is not what I asked", and photos |
 | `EMBEDDING_MODEL` | `text-embedding-3-small` | The index. Changing it means embedding everything again |
 | `TRANSCRIPTION_MODEL` | `gpt-transcribe` | Voice questions |
 
 All text calls go through `ask()`, so changing a model or provider is contained there. A common question costs about 0.03 US cents, a thought-through
-one about 2.5. Terra writes because Luna once put a cooking step in the wrong order. After changing a model, run `--routes` and `--think`.
+one about 2.5. Terra writes because Luna once put a cooking step in the wrong order. Sol was tested as the writer on 23 December 2026: as fast, a third dearer, better on
+three of eight questions but worse on two (it left out heating the oven for a pizza), so Terra stayed. After changing a model, run `--routes` and `--think`,
+and add its price to `PRICES` and its stand-in to `STAND_IN`.
+
+- **Stand-in:** if a model is switched off or doesn't answer, `ask()` tries the one in `STAND_IN`. Not when the key or the credit is the problem.
+- **Daily limit** (`DAILY_LIMIT`, 50 US cents, about 20 written answers; the day starts at midnight in India): after it, no new answers are written, but
+  stored ones still open. At twice that, the AI isn't asked at all, and `offline_answer()` takes over.
 
 ### When OpenAI is down or out of credit (`offline_answer`)
 
@@ -126,7 +157,7 @@ Rules that must hold:
 ## UI versions
 
 The current version and the archived `v1` and `v2` share one backend (`rag_engine.py`) and one on-disk index, so they give the
-same answers. (The dated folder below is the exception: it has its own.) `v1` and `v2` are English only, and no longer read aloud (OpenAI's voices close on
+same answers. (The dated folders below are the exception: each has its own.) `v1` and `v2` are English only, and no longer read aloud (OpenAI's voices close on
 6 January 2027, so `synthesize_speech()` returns nothing). Versions are numbered
 (`v1`, `v2`, `v3`, ...) in the order they were built; whichever one is current lives directly
 under `app/` and is what `app/streamlit_app.py` (the deployment shim, see "Architecture") runs.
@@ -141,7 +172,8 @@ complete dated folder instead (see "Publishing a big change" below).
   same spotlight effect on the capability cards, cooking-mode card, example-question tiles, and
   feature pills. Preserves every feature of `v2` (PIN gate, sidebar tips/toggles, cooking-mode
   search, voice input, source excerpts, follow-up/detail buttons, conversation export) and adds the
-  language switch, the list of codes, source labels and progress notes. Every word on the screen is in
+  language switch, the list of codes, source labels, progress notes, step-by-step cooking, photos and WhatsApp. The microphone and the
+  photo button are in the typing box. Every word on the screen is in
   `screen_text.py`, in English and Malayalam. Styling comes from three places: `.streamlit/config.toml` (native widget
   colors, the Inter font, button/corner radii), `theme_v3.py`'s `inject_theme_v2(is_dark)`
   (everything `config.toml` can't reach — hero, cards, pills, animations, the glow/reveal CSS;
@@ -150,6 +182,8 @@ complete dated folder instead (see "Publishing a big change" below).
   and `IntersectionObserver` scroll-reveal JS, injected via `components.html`). `theme_v3.py`
   intentionally inlines its base color/radius/spacing tokens rather than importing them from
   `app/archived/theme_v2.py` — archived files are frozen snapshots, not a live dependency.
+- **`app/archived/2026-12-23/`** — the whole app as it was live from 23 December 2026, before step-by-step cooking, photos and WhatsApp. Exact
+  copies, with a `README.md`. Its answers are good.
 - **`app/archived/2026-08-04/`** — the whole app as it was live from 4 August 2026: the first `v3` screen, with its own
   `rag_engine.py` and index. Exact copies, so don't edit them. Start it from inside that folder; its `README.md` says how, and why
   not to cook from its answers.
@@ -175,11 +209,14 @@ as in `2026-08-04`. Build a `v4` beside the current version under `app/` without
 Streamlit Community Cloud runs `app/streamlit_app.py` from `main`: **a push to `main` is what makes a change live.** Then reboot the app from its
 "Manage app" menu, because Streamlit keeps imported files and data in memory. GitHub Codespaces uses the same entry point
 (`.devcontainer/devcontainer.json`). The app sleeps after 12 hours without visitors, and wakes up at the press of a button.
-`.github/workflows/keep-alive.yml` was meant to prevent that, but it doesn't work and is switched off on GitHub.
+
+**The weekly check** runs `tests/weekly_check.py` from `main` every Monday, in the private repository `microwave-check` (GitHub switches off scheduled jobs in
+public ones after 60 quiet days). It has its own OpenAI key. If something fails, or a model gets a shutdown date, GitHub emails Noel.
 
 - Commit and push only when the owner asks. The repository is public: no keys, no private details.
-- Before a push: both free checks, and archive the live version if the change is big (see "UI versions").
-- After the reboot, which the owner does: ask the live app about smoky paneer, a vanilla cake and "CH10 or CH15?", and one question in Malayalam.
+- Before a push: the three free checks, and archive the live version if the change is big (see "UI versions").
+- After the reboot, which the owner does: ask the live app about smoky paneer, a vanilla cake and "CH10 or CH15?", one question in Malayalam, a photo, and to cook
+  the paneer step by step.
 
 OpenAI retires models, and the app stops answering when it does. The models are at the top of `rag_engine.py` (see "Which AI model does what"),
 with a link to the shutdown dates.
@@ -191,14 +228,22 @@ with a link to the shutdown dates.
 
 ## Where things stand (23 December 2026)
 
-The answers are finished and live. Still open:
+Step-by-step cooking, photos, WhatsApp, the second reading, the daily limit, the weekly check and the wall cards are built and tested on the computer.
+Still open:
 
-- **Not tried on a real phone:** voice questions, spoken Malayalam and reading aloud. A phone may have no Malayalam voice.
-- **Malayalam:** no fluent speaker has read `data/answers_ml.md` yet.
+- **Not tried on a real phone** (try both Android and iPhone): voice questions, spoken Malayalam, reading aloud, photos, WhatsApp, and
+  whether the screen stays on while cooking. A phone may have no Malayalam voice.
+- **Malayalam:** no fluent speaker has read `data/answers_ml.md` or `app/screen_text.py` yet. Until then the wall cards are only in English.
 - **The exact model is unknown.** Only CH2, CH22 and CH23 depend on it (rotating rod or not), so the app shows both versions.
 - **CH1 for smoky paneer** follows LG's recipe, but nobody has test-cooked it since the answer was written.
+- **How long a code takes:** LG never says. A photo of the screen after the last START would tell.
 
-Planned next, in this order: new features (first, how the app picks its AI model), then a new design and a phone app that replaces Streamlit. So keep
-new logic out of the Streamlit files, and don't polish the current screen. A phone app must never contain the OpenAI key.
+Planned next: a new design and a phone app that replaces Streamlit. So keep new logic out of the Streamlit files, and don't polish the current screen. A phone
+app must never contain the OpenAI key. Agreed for the phone app:
+
+- "How was it?" after cooking, and the app remembers the answer for next time
+- going to the next step by voice, with hands full
+- a timer that rings
+- the microwave that wakes up yawning ("Zzzz"), as on Streamlit's sleep screen: its readers love it. Keep it short
 
 Update this section when one of these changes.

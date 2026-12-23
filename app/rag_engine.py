@@ -10,10 +10,13 @@ How a question is answered:
 3. Otherwise look up the facts, write an answer, think of what the reader would ask next and
    look for mistakes, look those things up too, and write it again until nothing is left.
 4. Check every code, button, temperature, power level and time against the facts before showing it.
+A photo is only described and turned into a question: from there on it is answered like any other.
 
 The facts are data/codes.json, data/knowledge.json, data/answers.md and the manual's own pages.
 """
 
+import base64
+import io
 import json
 import math
 import os
@@ -28,7 +31,8 @@ import faiss
 import numpy as np
 
 from dotenv import load_dotenv
-from openai import OpenAI, OpenAIError
+from PIL import Image, ImageOps
+from openai import AuthenticationError, OpenAI, OpenAIError, RateLimitError
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 from rank_bm25 import BM25Okapi
@@ -44,8 +48,15 @@ from manual_text import BUTTONS, CATEGORY_NAMES, page_text
 EMBEDDING_MODEL = "text-embedding-3-small"
 # OpenAI switches old models off, and the app stops answering when it does (gpt-4o-mini:
 # 14 January 2027). Current shutdown dates: https://developers.openai.com/api/docs/deprecations
-ANSWER_MODEL = "gpt-6.1-terra"  # writes the answers
-SMALL_MODEL = "gpt-6-luna"      # quick helper steps, about a tenth of the price
+ANSWER_MODEL = "gpt-6.1-terra"       # writes the answers
+SMALL_MODEL = "gpt-6-luna"           # quick helper steps, about a tenth of the price
+STRONG_MODEL = "gpt-6.2-sol"         # the hard cases: a third draft, "This is not what I asked", and photos
+TRANSLATION_MODEL = "gpt-6.1-terra"  # Malayalam. Nobody has checked another model's Malayalam yet
+# Which model takes over when one is switched off or doesn't answer.
+STAND_IN = {ANSWER_MODEL: STRONG_MODEL, STRONG_MODEL: ANSWER_MODEL, SMALL_MODEL: ANSWER_MODEL}
+# US dollars for a million tokens: read, read again soon after, written. From https://developers.openai.com/api/docs/pricing
+PRICES = {"gpt-6-luna": (0.10, 0.01, 0.50), "gpt-6.1-terra": (1, 0.05, 5), "gpt-6.2-sol": (2, 0.10, 10)}
+DAILY_LIMIT = 0.50              # US dollars: about 20 answers that the AI writes. At twice this, the app stops asking the AI at all
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
 EMBED_BATCH_SIZE = 100
@@ -210,8 +221,37 @@ def retrieve_chunks(query, chunks, faiss_index, bm25_index, k=RETRIEVAL_K):
 # ASKING THE MODELS
 # ============================================================
 
-def ask(model, system, user, fields, timeout=45):
-    """One question to a model. `fields` describes the JSON it must return."""
+class DailyLimit(Exception):
+    """Enough AI answers for one day. The stored answers still work."""
+
+
+_costs = []      # (day, US dollars) of every call since the app woke up
+_resting = {}    # models that a stand-in had to replace, and until when they are left alone
+
+
+def spent_today():
+    today = _today()
+    return sum(cost for day, cost in _costs if day == today)
+
+
+def _today():
+    return int((time.time() + 5.5 * 3600) // 86400)      # days change at midnight in India
+
+
+def _cost(model, usage):
+    read, again, written = PRICES.get(model, max(PRICES.values()))
+    known = getattr(usage.prompt_tokens_details, "cached_tokens", 0) or 0
+    return ((usage.prompt_tokens - known) * read + known * again + usage.completion_tokens * written) / 1_000_000
+
+
+def stop_at_the_limit():
+    """Called before the AI begins something longer, so that it never stops halfway through an answer."""
+    if spent_today() >= DAILY_LIMIT:
+        raise DailyLimit(f"{spent_today():.2f} US dollars today")
+
+
+def ask(model, system, user, fields, timeout=45, effort="low", image=None):
+    """One question to a model, or to its stand-in if it doesn't answer. `fields` describes the JSON it must return. `image` is a JPEG."""
     def schema(shape):
         if isinstance(shape, list):
             return {"type": "array", "items": schema(shape[0])}
@@ -222,11 +262,30 @@ def ask(model, system, user, fields, timeout=45):
             return {"type": "string", "enum": list(shape)}
         return {"type": {str: "string", int: "integer"}[shape]}
 
-    response = client.chat.completions.create(
-        model=model, reasoning_effort="low", timeout=timeout,
-        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-        response_format={"type": "json_schema", "json_schema": {"name": "result", "strict": True, "schema": schema(fields)}},
-    )
+    if spent_today() >= 2 * DAILY_LIMIT:
+        raise DailyLimit(f"{spent_today():.2f} US dollars today")
+    if image:
+        user = [{"type": "text", "text": user}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(image).decode()}}]
+    names = [name for name in (model, STAND_IN.get(model)) if name]
+    if len(names) > 1 and _resting.get(model, 0) > time.time():
+        names = names[1:]
+    failed = False
+    for name in names:
+        try:
+            response = client.with_options(max_retries=1 if name == names[-1] else 0).chat.completions.create(
+                model=name, reasoning_effort=effort, timeout=timeout,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                response_format={"type": "json_schema", "json_schema": {"name": "result", "strict": True, "schema": schema(fields)}},
+            )
+            break
+        except OpenAIError as error:      # with a wrong key or no credit, no other model answers either
+            if name == names[-1] or isinstance(error, AuthenticationError) or "insufficient_quota" in str(error):
+                raise
+            print(f"STAND-IN for {name}: {type(error).__name__}: {error}")
+            failed = not isinstance(error, RateLimitError)      # too many questions at once: it is back in a moment
+    if name != model and failed:
+        _resting[model] = time.time() + 600
+    _costs.append((_today(), _cost(name, response.usage)))
     text = response.choices[0].message.content
     if not text:      # when there is nothing to report, a model sometimes sends no text at all
         return {name: [] if isinstance(kind, list) else kind[0] if isinstance(kind, tuple) else kind() for name, kind in fields.items()}
@@ -268,6 +327,10 @@ says_it: does the stored answer itself tell them what they want to know?
 
 parts: if says_it is "yes", the numbers of those parts, the one with the direct answer first. Usually 1 or 2. Otherwise none.
 missing: if says_it is "no", what the stored answer does not say, in a few words."""
+
+
+AGAIN = """This question was already answered, and they said: "This is not what I asked." So it was read wrongly. Below you see each wrong reading and what was shown.
+Read their own words again, letter by letter. What else can they mean? A word that voice typing got wrong, a Malayalam word in English letters, another dish, another part of the microwave, something from the conversation, or one detail that was missing from what was shown. Return the most likely other meaning, never one of the wrong readings in other words."""
 
 
 def _catalogue():
@@ -320,27 +383,33 @@ def quick_match(query, history=None):
     return None
 
 
-def understand(query, history=None):
+def understand(query, history=None, missed=()):
+    """What they need. `missed` are the earlier tries at this question that were not what they asked."""
     blank = {"question": query, "kind": "other", "ready": "", "codes": [], "group": "", "weight": "", "next": [], "reply": "", "parts": []}
-    quick = quick_match(query, history)
+    quick = None if missed else quick_match(query, history)
     if quick:
         return {**blank, **quick}
     talk = "\n\n".join(f"{'THEY ASKED' if m['role'] == 'user' else 'THE APP ANSWERED'}: {m['content'][:1500]}" for m in (history or [])[-4:])
-    result = ask(SMALL_MODEL, f"{UNDERSTAND}\n\n{CATALOGUE}", f"CONVERSATION SO FAR:\n{talk or '(none)'}\n\nTHEIR NEW QUESTION:\n{query}",
+    wrong = "".join(f"\n\nWRONG READING: {m['question']}\nIT SHOWED: {m['answer'][:1500]}" for m in missed)
+    result = ask(STRONG_MODEL if missed else SMALL_MODEL, f"{UNDERSTAND}\n\n{CATALOGUE}" + (f"\n\n{AGAIN}" if missed else ""),
+                 f"CONVERSATION SO FAR:\n{talk or '(none)'}\n\nTHEIR {'OWN WORDS' if missed else 'NEW QUESTION'}:\n{query}{wrong}",
                  {"question": str, "kind": ("ready", "card", "beep", "list", "chat", "other"), "ready": str, "codes": [str], "group": str,
-                  "weight": str, "next": [str], "reply": str}, timeout=30)
+                  "weight": str, "next": [str], "reply": str}, timeout=30, effort="medium" if missed else "low")
     result["parts"] = []
     result["codes"] = [c for c in dict.fromkeys([*codes.find_codes(result["question"]), *codes.find_codes(" ".join(result["codes"]))]) if c in codes.BY_CODE][:6]
     if result["kind"] == "list" and result["group"] not in codes.GROUPS:      # several groups at once: "what do CH, IC and bA mean?"
         result.update(kind="ready", ready="codes-all")
     if (result["kind"] == "ready" and result["ready"] not in facts.ANSWERS["en"]) or (result["kind"] in ("card", "beep") and not result["codes"]):
         result["kind"] = "other"
+    shown = [place for m in missed for place in m.get("opened", [])]
+    if result["kind"] in ("ready", "card", "list") and set(shown) & set(opened(result)):      # not the same stored answer again: think it through
+        return {**result, "kind": "other"}
     # Does the stored answer say what they ask? If not, does another one that comes near? (None stands for LG's own recipe.)
     own, chosen = _ready_id(result), result["kind"] == "ready" or (result["kind"] == "card" and len(result["codes"]) == 1)
     places = [own] if chosen else [result["ready"]] if result["kind"] == "other" and result["ready"] in facts.ANSWERS["en"] else []
     if places and len(result["codes"]) == 1 and MORE_ABOUT.get(result["codes"][0]):
         places.append(MORE_ABOUT[result["codes"][0]])
-    for place in dict.fromkeys(places):
+    for place in [p for p in dict.fromkeys(places) if p not in shown]:
         show, result["parts"] = _fit(result, place)
         if show == "parts" and place and len(result["codes"]) > 1:      # "CH10 or CH15?": a paragraph about one of them doesn't compare them
             show, result["parts"] = "nothing", []
@@ -365,6 +434,15 @@ def _ready_id(seen):
     if seen["kind"] == "card" and len(seen["codes"]) == 1:
         return BETTER_THAN_CARD.get(seen["codes"][0])
     return seen["ready"] if seen["kind"] == "ready" else None
+
+
+def opened(seen):
+    """The names of what this question opens: ["smoky-paneer"], ["CH5"], or [] if the answer has to be written."""
+    if seen["kind"] == "list":
+        return [seen["group"]]
+    if seen["kind"] in ("ready", "card", "beep"):
+        return [_ready_id(seen)] if _ready_id(seen) else list(seen["codes"])
+    return []
 
 
 def _fit(seen, near):
@@ -508,8 +586,10 @@ def tidy(text):
     return "\n".join(lines)
 
 
-def think_it_through(seen, index, detailed=False, progress=lambda step: None):
-    """Draft, ask what the reader would ask next, look that up, look for mistakes, write again."""
+def think_it_through(seen, index, detailed=False, progress=lambda step: None, missed=()):
+    """Draft, ask what the reader would ask next, look that up, look for mistakes, write again.
+    The strong model writes the last draft that is allowed, and every draft of a question that was `missed` before."""
+    stop_at_the_limit()
     started = time.monotonic()
     chunks, faiss_index, bm25_index = index
     question = seen["question"]
@@ -523,17 +603,19 @@ def think_it_through(seen, index, detailed=False, progress=lambda step: None):
     progress("look")
     add([codes.as_source(record) for code in seen["codes"] for record in codes.versions(code)])
     add([c for c in chunks if c.get("id") and c.get("id") == seen["ready"]])
-    add(facts.sources_for(CORE_FACTS + (CODE_FACTS if seen["codes"] else [])))
+    add(facts.sources_for(CORE_FACTS + (CODE_FACTS if seen["codes"] else []) + (["packet-time"] if re.search(r"(?i)\d{3,4} ?W\b|\bpacket\b", question) else [])))
     add(retrieve_many([question, *seen["next"][:3]], chunks, faiss_index, bm25_index))
 
     notes = ""
     for round_number in range(1, MAX_ROUNDS + 1):
         progress("write" if round_number == 1 else "rewrite")
-        draft = ask(ANSWER_MODEL, WRITER, f"FACTS\n\n{_numbered(found)}\n\nTHEIR QUESTION: {question}\n"
+        strong = missed or round_number == MAX_ROUNDS
+        draft = ask(STRONG_MODEL if strong else ANSWER_MODEL, WRITER, f"FACTS\n\n{_numbered(found)}\n\nTHEIR QUESTION: {question}\n"
                     + (f"THEY HAVE JUST READ THIS, so don't repeat it:\n{seen['before'][:2500]}\n\n" if seen.get("before") else "")
+                    + "".join(f"THEY WERE SHOWN THIS, and said that it is not what they asked. Begin with what it did not tell them, and never mention it:\n{m['answer'][:1500]}\n\n" for m in missed)
                     + f"THEY WILL PROBABLY ASK NEXT: {' '.join(seen['next'][:3]) or '(you decide)'}\n"
                     + ("They asked for MORE DETAIL than usual: explain every step fully, up to 500 words.\n" if detailed else "") + notes,
-                    {"answer": str, "used": [int], "missing": str, "next": [str]})
+                    {"answer": str, "used": [int], "missing": str, "next": [str]}, effort="medium" if strong else "low")
         if not draft["answer"].strip():
             raise RuntimeError("The model sent an empty answer.")
         draft["answer"] = tidy(draft["answer"])
@@ -652,17 +734,22 @@ def _lost(english, malayalam):
     return ["".join(x) for x in [*(before - after), *added]]
 
 
+def _shape(text):
+    """The kind of each line: a step, a point, a table row, a heading or plain text. Step-by-step cooking needs the same lines in the same places."""
+    return [re.match(r"\d+\. |- |\||#+ |", line)[0] or bool(line.strip()) for line in text.strip().split("\n")]
+
+
 def translate(text):
-    """One piece of an answer in Malayalam. It stays in English if a code, a button or a number gets lost."""
+    """One piece of an answer in Malayalam. It stays in English if a code, a button, a number or a line gets lost."""
     if text not in _translated:
         request = text
         for _ in range(2):
             try:
-                malayalam = ask(ANSWER_MODEL, TRANSLATOR, request, {"malayalam": str}, 40)["malayalam"].strip()
+                malayalam = ask(TRANSLATION_MODEL, TRANSLATOR, request, {"malayalam": str}, 40)["malayalam"].strip()
             except Exception as error:
                 print(f"TRANSLATION FAILED: {error}")
                 return text
-            lost = _lost(text, malayalam)
+            lost = _lost(text, malayalam) or ([] if _shape(text) == _shape(malayalam) else ["the same lines in the same places"])
             if malayalam and not lost:
                 _translated[text] = malayalam
                 break
@@ -700,26 +787,89 @@ def in_malayalam(result, progress=lambda step: None):
 # THE WHOLE ANSWER
 # ============================================================
 
-def answer_question(query, chunks, faiss_index, bm25_index, detail_level="normal", history=None, language="en", progress=None):
+def answer_question(query, chunks, faiss_index, bm25_index, detail_level="normal", history=None, language="en", progress=None, missed=()):
     """
-    Returns {"answer": markdown, "sources": passages, "next": questions to offer, "question": what was understood, "language"},
-    and in Malayalam also "english" (the same answer in English) and "labels" (the next questions as shown).
+    Returns {"answer": markdown, "sources": passages, "next": questions to offer, "question": what was understood, "language",
+    "opened": names of the stored answers or codes it shows}, and in Malayalam also "english" (the same answer in English) and
+    "labels" (the next questions as shown). After a miss, "read_as" is the new reading of the question, in the reader's language.
 
     history   the messages so far, [{"role", "content"}], without this question
     language  "en" or "ml". A question typed in Malayalam letters is always answered in Malayalam.
     progress  called with "understand", "look", "write", "next", "rewrite" or "translate" as the work goes on
+    missed    "This is not what I asked": the earlier tries at this question, [{"question", "answer", "opened"}] in English
     """
     progress = progress or (lambda step: None)
     detailed = detail_level == "detailed"
     progress("understand")
-    seen = understand(query, history)
+    if missed:
+        stop_at_the_limit()
+    seen = understand(query, history, missed)
     seen["before"] = history[-1]["content"] if history and history[-1]["role"] == "assistant" and not detailed else ""
     result = checked_answer(seen) if not detailed or seen["kind"] == "chat" else None
-    result = result or think_it_through(seen, (chunks, faiss_index, bm25_index), detailed, progress)
+    result = result or think_it_through(seen, (chunks, faiss_index, bm25_index), detailed, progress, missed)
+    result["opened"] = opened(seen)
     language = "ml" if MALAYALAM_LETTERS.search(query) else language
     if language == "ml":
         result = in_malayalam(result, progress)
+    if missed:
+        result["read_as"] = translate(seen["question"]) if language == "ml" else seen["question"]
     return {**result, "question": seen["question"], "language": language}
+
+
+# ============================================================
+# A PHOTO: of the screen, a food packet, a dish
+# ============================================================
+
+PHOTO = f"""You get a photo from {READERS}, and perhaps their question about it. Say what it shows, and turn it into one question for the app to answer. You do not answer it yourself.
+
+What the microwave's screen can show: a code (letters and a number: {", ".join(codes.GROUPS)}, such as CH1 or bA14), a time counting down, the clock, a power in W, a temperature in °C, a weight, "End" (finished), "Pr-H" (the oven is heating up), "L" (child lock). Its letters are made of straight lines, so they look angular.
+
+Return:
+- clear: "no" if the photo is too dark, blurred or far away to read what matters. Otherwise "yes".
+- sees: what matters in the photo, in a few plain English words that follow "I can see:", such as "**CH1** on the microwave's screen". Copy letters, codes, numbers and times exactly as printed, and put them in **bold**. Name only what is really there. Never say whether food looks cooked, fresh or safe, or whether a dish is safe to use.
+- asks: "cooked" if they want to know whether food is done or safe to eat, or the photo shows cooked or half-cooked chicken, meat or cake and they ask nothing. "dish" if they want to know whether a bowl, plate, tin or lid may go in, or the photo shows only an empty one. Otherwise "other".
+- thing: the food or the dish in a few words, such as "chicken pieces" or "a steel bowl".
+- question: their question as one complete question in plain English that can be understood without the photo. For a food packet, put in what it says: the food, its weight, the microwave's watts and the time, then ask how to do it in this microwave. If they ask nothing: for a code on the screen, ask how to use that code. For anything else on the screen, ask what it means and what to do. For raw food or ingredients, ask how to cook it."""
+PHOTO_SIZE = 1600        # points on the longer side: enough to read the small print on a packet
+
+
+def _smaller(photo):
+    """The photo upright, not too big, and as a new JPEG: without the place and time that phones store inside."""
+    image = ImageOps.exif_transpose(Image.open(photo)).convert("RGB")
+    image.thumbnail((PHOTO_SIZE, PHOTO_SIZE))
+    clean = Image.new("RGB", image.size)
+    clean.paste(image)
+    out = io.BytesIO()
+    clean.save(out, "JPEG", quality=85)
+    return out.getvalue()
+
+
+def read_photo(photo, words=""):
+    """{"clear", "sees", "asks", "question"}: what is in the photo, and the question that it stands for.
+    Whether food is cooked or a dish is safe can't be seen in a photo. The question then becomes how to test it."""
+    stop_at_the_limit()
+    seen = ask(STRONG_MODEL, PHOTO, f"THEIR QUESTION: {words or '(none)'}",
+               {"clear": ("yes", "no"), "sees": str, "asks": ("cooked", "dish", "other"), "thing": str, "question": str}, image=_smaller(photo))
+    seen["sees"] = re.sub(r"(?i)^i can see:?\s+", "", seen["sees"].strip())
+    if seen["asks"] == "cooked":
+        seen["question"] = f"How do I check that {seen['thing'] or 'the food'} is cooked right through, and what do I do if it isn't?"
+    elif seen["asks"] == "dish":
+        seen["question"] = f"Can I use {seen['thing'] or 'this dish'} in the microwave, and how do I test it?"
+    return {**seen, "clear": seen["clear"] == "yes" and bool(seen["question"].strip())}
+
+
+def answer_photo(photo, words, chunks, faiss_index, bm25_index, history=None, language="en", progress=None):
+    """Like answer_question(), for a photo with or without words. Also returns "sees" (what is in the photo), "test_it" (True if they
+    asked what no photo can show) and "asked" (the question in words). If the photo can't be read, "answer" is ""."""
+    if progress:
+        progress("photo")
+    seen = read_photo(photo, words)
+    language = "ml" if MALAYALAM_LETTERS.search(words) else language
+    extra = {"sees": translate(seen["sees"]) if language == "ml" else seen["sees"], "test_it": seen["asks"] != "other",
+             "asked": f"{words} (Their photo shows: {seen['sees']}) {seen['question']}".strip()}
+    if not seen["clear"]:
+        return {"answer": "", "sources": [], "next": [], "question": "", "opened": [], "language": language, **extra}
+    return {**answer_question(seen["question"], chunks, faiss_index, bm25_index, history=history, language=language, progress=progress), **extra}
 
 
 # ============================================================
@@ -795,6 +945,13 @@ def _likely_part(query, ready_id):
     return _to_show(ready_id, [best]) if score[best] >= max(0.5, score[1] + 0.15) else []
 
 
+def as_buttons(names, language="en"):
+    """The questions that open these ready answers and codes, and how the buttons show them."""
+    ready = facts.ANSWERS["en"]
+    return ([ready[n]["title"] if n in ready else facts.USE_CODE.format(code=n) for n in names],
+            [facts.question_label(ready[n]["title"], language) if n in ready else f"{n}: {codes.in_language(codes.BY_CODE[n][0]['plain'], language)}" for n in names])
+
+
 def offline_answer(query, language="en"):
     """The nearest stored answer, with the next nearest as buttons. None if nothing is near."""
     seen, found, others = quick_match(query), codes.find_codes(query), []
@@ -806,14 +963,12 @@ def offline_answer(query, language="en"):
             return None
         seen = {"kind": "ready", "ready": best, "parts": _likely_part(query, best)} if best in facts.ANSWERS["en"] else {"kind": "card", "codes": [best]}
         others = [best, *others] if seen.get("parts") else others      # a button for the whole answer
-    result = {**checked_answer({"weight": "", "reply": "", **seen}), "language": "en"}
+    seen = {"ready": "", "codes": [], "group": "", "weight": "", "reply": "", **seen}
+    result = {**checked_answer(seen), "language": "en", "opened": opened(seen)}
     if language == "ml" and result.get("malayalam"):
         result = {**result, "answer": result["malayalam"], "english": result["answer"], "language": "ml"}
     if others:
-        ready = facts.ANSWERS["en"]
-        result["next"] = [ready[o]["title"] if o in ready else facts.USE_CODE.format(code=o) for o in others]
-        result["labels"] = [facts.question_label(ready[o]["title"], language) if o in ready
-                            else f"{o}: {codes.in_language(codes.BY_CODE[o][0]['plain'], language)}" for o in others]
+        result["next"], result["labels"] = as_buttons(others, language)
     else:
         result["labels"] = [facts.question_label(question, language) for question in result["next"]]
     return result

@@ -105,6 +105,13 @@
     "text": "This microwave is strong (900 W). If a recipe gives a time for an ordinary 700 or 800 W microwave, use a shorter time and check."
   },
   {
+    "id": "packet-time",
+    "kind": "guess",
+    "page": null,
+    "source": "Our advice, from LG's power levels",
+    "text": "The time on a food packet. Use the power that is nearest to the one on the packet, then the packet's own time fits. Packet for 700, 750 or 800 W: Micro at 720. Packet for 900 or 1000 W: Micro at 900. No watts on the packet: Micro at 720. Set the packet's time and stir halfway. Then check the middle: it must be steaming hot all the way through. If it isn't, 30 seconds more and check again. LG's advice to use a shorter time is only for full power, 900 W."
+  },
+  {
     "id": "grill",
     "kind": "manual",
     "page": 21,

@@ -42,7 +42,7 @@ UPDATE = engine.TRANSLATOR.replace("Return only the translation.", "You also get
 def translate_again(answer, earlier):
     """A ready answer that has changed: (title, text), or None if something got lost."""
     now, before = (f"{a['title']}\n\n{a['text']}" for a in (answer, earlier))
-    malayalam = engine.ask(engine.ANSWER_MODEL, UPDATE, f"ENGLISH NOW:\n{now}\n\nEARLIER MALAYALAM:\n{before}", {"malayalam": str}, 120)["malayalam"].strip()
+    malayalam = engine.ask(engine.TRANSLATION_MODEL, UPDATE, f"ENGLISH NOW:\n{now}\n\nEARLIER MALAYALAM:\n{before}", {"malayalam": str}, 120)["malayalam"].strip()
     lost = engine._lost(now, malayalam)
     if lost or "\n\n" not in malayalam:
         print(f"{answer['id']}: translated from the beginning, because the update lost {lost}")
@@ -55,7 +55,7 @@ def translate_lines(lines):
     done = {}
 
     def batch(part):
-        answer = engine.ask(engine.ANSWER_MODEL, LINES, json.dumps(part, ensure_ascii=False), {"lines": [str]}, 120)["lines"]
+        answer = engine.ask(engine.TRANSLATION_MODEL, LINES, json.dumps(part, ensure_ascii=False), {"lines": [str]}, 120)["lines"]
         return zip(part, answer) if len(answer) == len(part) else [(line, "") for line in part]
 
     with ThreadPoolExecutor(8) as pool:

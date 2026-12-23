@@ -1,0 +1,709 @@
+[
+  {
+    "id": "buttons",
+    "kind": "manual",
+    "page": 19,
+    "source": "Your LG manual, pp. 19 and 23-25",
+    "text": "The buttons. Micro: plain microwave cooking. Grill/Combi.: the grill, or the grill or hot air together with the microwave. Conv.: hot air, like an oven. Six buttons hold the ready-made programs: Healthy Heart; Charcoal/Indian Cuisine; Indian Roti Basket/Ghee; Diet Fry/Low Calorie; Pasteurize Milk/Tea/Dairy Delight; Kids' Delight/Cooking Aid/Steam Clean. STOP/CLEAR stops the oven or clears what was chosen. START starts it. The round dial, which LG calls More/Less, changes the time, weight, code, temperature or power level."
+  },
+  {
+    "id": "choose-code",
+    "kind": "manual",
+    "page": 24,
+    "source": "Your LG manual, pp. 23-25",
+    "text": "How to choose a ready-made program (a code such as CH1 or bA14): 1) press STOP/CLEAR; 2) press the button that holds the code; 3) turn the round dial until the screen shows the code, then press START; 4) turn the dial to the weight, then press START. Dishes with only one weight have no weight to choose. During cooking, turning the dial makes the time longer or shorter."
+  },
+  {
+    "id": "program-time",
+    "kind": "manual",
+    "page": 21,
+    "source": "Your LG manual",
+    "text": "How long a code takes: LG's manual does not print the times. Once cooking starts, the screen shows the time and counts down. Codes that heat up first need a few minutes more before the first beep."
+  },
+  {
+    "id": "between-weights",
+    "kind": "guess",
+    "page": null,
+    "source": "Our advice",
+    "text": "Your amount is between two weights on the dial. For chicken, meat and fish, choose the next higher weight, look at the food a little before the end, and check the thickest piece. For example, for 250 g of chicken choose 300 g. For other food, choose the nearest weight. Or change the amount of food so that it matches a weight on the dial."
+  },
+  {
+    "id": "batches",
+    "kind": "guess",
+    "page": null,
+    "source": "Our advice",
+    "text": "More food than the recipe's weight: cook it in batches of the printed weight, one after the other. The program's time is set for that weight, so a bigger amount may stay raw inside. The pieces should lie in one layer on the tawa. For 1 kg of paneer and vegetables with CH1, make 3 batches of about 300 g. Start the code again for each batch, with the empty tawa inside first."
+  },
+  {
+    "id": "swap",
+    "kind": "guess",
+    "page": null,
+    "source": "Our advice",
+    "text": "Changing a recipe. Leaving out an ingredient or using another vegetable is fine if the total weight and the size of the pieces stay the same. So CH1 also works with 300 g of capsicum, onion, tomato and mushroom, without paneer. Look a little early, because soft vegetables cook faster. A different marinade is fine too. Do not put chicken, meat or fish in a code made for paneer or vegetables: they need longer, so use a code made for them. In cakes, do not leave out or swap the eggs, flour or baking powder. Use a recipe that is written that way."
+  },
+  {
+    "id": "code-letters",
+    "kind": "manual",
+    "page": 24,
+    "source": "Your LG manual, pp. 23-25",
+    "text": "What the code letters mean and where they are. Healthy Heart button: HH (healthy dishes). Charcoal/Indian Cuisine button: CH (tikka, kababs, tandoori), IC (Indian curries), SC (Indian sweets), rd (rice and biryani), CC (chutneys, pickles, sauces). Indian Roti Basket/Ghee button: br (roti, naan, paratha), Gh (ghee). Diet Fry/Low Calorie button: dF (snacks with little oil), HP (healthy dals, fish, vegetables), So (soups), Co (pasta, noodles, Chinese-style dishes). Pasteurize Milk/Tea/Dairy Delight button: PS (milk), dd (tea and coffee), PA (paneer), CU (curd, yoghurt). Kids' Delight/Cooking Aid/Steam Clean button: CF (children's favourites), bA (cakes and biscuits), UC (defrost, keep warm and other helpers), SL (steam clean)."
+  },
+  {
+    "id": "low-oil",
+    "kind": "manual",
+    "page": 24,
+    "source": "Your LG manual",
+    "text": "Dishes with less oil. LG has three groups: HH1 to HH30 under Healthy Heart (healthy dishes with less oil), HP1 to HP25 under Diet Fry/Low Calorie (healthy dals, fish and vegetables), and dF1 to dF25 under Diet Fry/Low Calorie (snacks with very little oil). LG does not say which dishes suit diabetes, blood pressure or any other illness. A doctor should decide about sugar and salt. You can put in less salt or sugar than the recipe says, except in cakes."
+  },
+  {
+    "id": "code-not-shown",
+    "kind": "guess",
+    "page": null,
+    "source": "Our suggestion, not in the manual",
+    "text": "If the code you want does not come up while you turn the dial, press the same button again and turn the dial again. On LG's sister model MJ2886BWUM the second group of codes under a button needs a second press."
+  },
+  {
+    "id": "start-stop-time",
+    "kind": "manual",
+    "page": 21,
+    "source": "Your LG manual, pp. 19-21",
+    "text": "START on its own cooks on full microwave power for 30 seconds. Each further press adds 30 seconds: two presses are 1 minute, four are 2 minutes. During cooking, each press of START also adds 30 seconds. STOP/CLEAR stops cooking or clears what was chosen. Opening the door stops the cooking at once."
+  },
+  {
+    "id": "start-metal",
+    "kind": "manual",
+    "page": 16,
+    "source": "Your LG manual, pp. 16 and 19",
+    "text": "Never press START on its own while a metal rack, tawa, tin or the rotating rod is inside: START alone is full microwave power, and metal is not allowed in microwave mode. To cook food on a rack or tawa a little longer, press STOP/CLEAR, press Grill/Combi. once, turn the dial to 2 or 3 minutes and press START. To bake a cake longer, use Conv. at 180 °C for 5 minutes at a time, and check it each time."
+  },
+  {
+    "id": "metal-start",
+    "kind": "manual",
+    "page": 289,
+    "source": "Your LG manual",
+    "text": "If START alone or Micro was pressed with metal inside (rack, tawa, tin): press STOP/CLEAR at once. Metal in microwave mode can make sparks. Then choose the right button: a code, Grill/Combi. or Conv. If it sparks later with only a glass bowl of food inside, stop using it and call LG."
+  },
+  {
+    "id": "beeps-end",
+    "kind": "manual",
+    "page": 21,
+    "source": "Your LG manual, pp. 19 and 21",
+    "text": "Beeps. A short beep sounds each time you press a button. When cooking is finished, a chime sounds and the screen says End. The chime repeats every minute until you open the door or press a button. In the ready-made programs, a beep before End means the oven is waiting for you: add, stir or turn the food as the recipe says, close the door and press START."
+  },
+  {
+    "id": "micro-power",
+    "kind": "manual",
+    "page": 20,
+    "source": "Your LG manual, pp. 20-21",
+    "text": "Microwave cooking by hand: 1) press STOP/CLEAR; 2) press Micro until the screen shows the power you want; 3) turn the dial to the time; 4) press START. If you choose no power, it uses the highest. Power levels: 900 W for boiling water, fish, vegetables and tender meat. 720 W for all reheating, mushrooms, and food with cheese or egg. 540 W for rice, soup, eggs and custard. 360 W for all thawing, and for melting butter or chocolate. 180 W for softening butter or ice cream and for raising dough."
+  },
+  {
+    "id": "strong-oven",
+    "kind": "manual",
+    "page": 17,
+    "source": "Your LG manual, p. 17",
+    "text": "This microwave is strong (900 W). If a recipe gives a time for an ordinary 700 or 800 W microwave, use a shorter time and check."
+  },
+  {
+    "id": "grill",
+    "kind": "manual",
+    "page": 21,
+    "source": "Your LG manual, p. 21",
+    "text": "Grill, to brown and crisp the top of food: 1) press STOP/CLEAR; 2) press Grill/Combi. once; 3) turn the dial to the time; 4) press START. It needs no preheating. Metal racks and the tawa are fine. Put the rack on the glass tray. Use gloves: everything gets very hot."
+  },
+  {
+    "id": "grill-combi",
+    "kind": "manual",
+    "page": 21,
+    "source": "Your LG manual, p. 21",
+    "text": "Grill and microwave together: 1) press STOP/CLEAR; 2) press Grill/Combi. three times; 3) press Micro until the screen shows 180, 270 or 360 W; 4) turn the dial to the time; 5) press START."
+  },
+  {
+    "id": "convection",
+    "kind": "manual",
+    "page": 22,
+    "source": "Your LG manual, p. 22",
+    "text": "Convection cooks with hot air, like an oven. It is right for cakes and biscuits. To cook: 1) press STOP/CLEAR; 2) press Conv.; 3) turn the dial to the temperature, from 40 to 230 °C (it starts at 180 °C), and press START; 4) turn the dial to the time and press START. Use the low rack, standing on the glass tray."
+  },
+  {
+    "id": "preheat",
+    "kind": "manual",
+    "page": 22,
+    "source": "Your LG manual, p. 22",
+    "text": "To heat the oven first (preheat): 1) press STOP/CLEAR; 2) press Conv.; 3) turn the dial to the temperature and press START; 4) press START again. The screen shows Pr-H, which means it is heating up. It takes a few minutes. It beeps when it is hot. Then put the food in and start cooking."
+  },
+  {
+    "id": "convection-combi",
+    "kind": "manual",
+    "page": 23,
+    "source": "Your LG manual, pp. 22-23",
+    "text": "Hot air and microwave together: 1) press STOP/CLEAR; 2) press Grill/Combi. twice; 3) press Conv.; 4) turn the dial to the temperature; 5) press Micro until the screen shows 180, 270 or 360 W; 6) turn the dial to the time; 7) press START. Use the low rack."
+  },
+  {
+    "id": "accessories",
+    "kind": "manual",
+    "page": 16,
+    "source": "Your LG manual, pp. 15-16",
+    "text": "What can go inside. The glass tray and its rotating ring must always be in place. The high rack, low rack, tawa and rotating rod are metal: never use them with the Micro button. They are fine with the grill, hot air and both combinations, and in the ready-made programs that ask for them. The milk kit is only for the Pasteurize Milk program."
+  },
+  {
+    "id": "rod",
+    "kind": "manual",
+    "page": 17,
+    "source": "Your LG manual, pp. 17-18",
+    "text": "The rotating rod (rotisserie), if your model has it. Push the rod through the middle of the food and tie the food with thread. Put the right end into the socket on the right wall, turning it a little until it fits. Rest the left end on the holder. Never run it without food on it, and never in microwave mode."
+  },
+  {
+    "id": "rod-models",
+    "kind": "manual",
+    "page": 54,
+    "source": "Your LG manual, pp. 53-79",
+    "text": "One manual covers four models. MJ2887BFUM, MJ2887BWUM and MJ2887BIUM have the rotating rod. MJ2887BHTM does not. Only three codes differ. With the rod: CH2 is a whole chicken, CH22 boneless chicken, CH23 boneless mutton. Without it: CH2 is chicken breast on the low rack, CH22 is chicken on the tawa, CH23 is paneer. To tell which you have, look for a small socket on the right wall inside. The model number is on the frame around the door opening, or on the back or the box."
+  },
+  {
+    "id": "child-lock",
+    "kind": "manual",
+    "page": 20,
+    "source": "Your LG manual, p. 20",
+    "text": "If the screen shows L and the buttons do nothing, the child lock is on. Press STOP/CLEAR and hold it for about 3 seconds until the L goes away. Holding it for 3 seconds also turns the lock on."
+  },
+  {
+    "id": "blank-screen",
+    "kind": "manual",
+    "page": 23,
+    "source": "Your LG manual, p. 23",
+    "text": "A blank screen is normal. To save power, the screen and light go off after about 5 minutes, or when you press STOP/CLEAR. Press any button to bring the screen back."
+  },
+  {
+    "id": "clock",
+    "kind": "manual",
+    "page": 19,
+    "source": "Your LG manual, pp. 19, 20 and 23",
+    "text": "A clock: LG's manual says that the screen can show the time of day, but it does not say how to set it. LG India can tell you: 1800-315-9999 (free). The screen goes off by itself after about 5 minutes to save power."
+  },
+  {
+    "id": "power-cut",
+    "kind": "guess",
+    "page": null,
+    "source": "Our advice",
+    "text": "Power cut while cooking. LG's manual does not cover this. When the power is back, the program has probably been forgotten. Look at the food, then finish it by hand. Cake: Conv. at 180 °C, 5 minutes at a time, until a stick comes out without wet batter. Tikka, kababs and other food on the tawa: Grill/Combi. once, 3 minutes at a time, and turn the pieces. Curry or rice in a glass bowl: Micro at 720 W, 2 minutes at a time, and stir. Do not eat half-cooked chicken, meat or fish that has stood for more than 1 hour."
+  },
+  {
+    "id": "missed-beep",
+    "kind": "guess",
+    "page": null,
+    "source": "Our advice",
+    "text": "You missed a beep. The program waits for you, so nothing burns. Do the next step and press START. If the screen has gone blank and the program is gone, finish the food by hand, as after a power cut. Do not eat half-cooked chicken, meat or fish that has stood for more than 1 hour."
+  },
+  {
+    "id": "smoke-safety",
+    "kind": "manual",
+    "page": 10,
+    "source": "Your LG manual, pp. 6 and 10",
+    "text": "If you see smoke, switch the microwave off at the wall or unplug it, and keep the door closed so that any flame goes out. Do not open the door until the smoke has gone."
+  },
+  {
+    "id": "eggs",
+    "kind": "manual",
+    "page": 10,
+    "source": "Your LG manual, pp. 4, 10, 287 and 288",
+    "text": "Never microwave an egg in its shell or a whole boiled egg, even to warm it. It can explode, even after the oven has stopped. Take the shell off and cut boiled eggs in half first. If you cook an egg without its shell, pierce the yolk."
+  },
+  {
+    "id": "egg-mug",
+    "kind": "cooking",
+    "page": null,
+    "source": "Incredible Egg recipe, on the Tennessee state health site",
+    "url": "https://www.tn.gov/wfhtn/resources/recipes/breakfast/microwave-cheese---pepper-coffee-cup-scramble.html",
+    "text": "Scrambled egg in a mug: beat 2 eggs with 2 tablespoons of milk in a well-greased big mug or glass bowl (350 ml or more). Full power for 30 seconds, stir, then 70 to 80 seconds more, until the egg is puffed and set."
+  },
+  {
+    "id": "liquids",
+    "kind": "manual",
+    "page": 6,
+    "source": "Your LG manual, p. 6",
+    "text": "Heating water, milk, tea or soup: a hot liquid can suddenly boil over, even after the oven stops. Use a wide cup or bowl, not a narrow-necked bottle. Stir before you start and again halfway. Do not overheat. Leave it inside for a short while afterwards, then stir again and check how hot it is."
+  },
+  {
+    "id": "baby-bottle",
+    "kind": "health",
+    "page": null,
+    "source": "CDC, the health agency of the USA (the NHS in the UK says the same)",
+    "url": "https://www.cdc.gov/infant-toddler-nutrition/formula-feeding/preparation-and-storage.html",
+    "text": "A baby's milk bottle: never warm it in a microwave. It heats unevenly, and the hot spots can burn the baby's mouth and throat. Hold the bottle under warm running water instead, and test a few drops on your wrist. LG's manual (p. 5) only says to shake it and check how hot it is; the stricter advice is safer."
+  },
+  {
+    "id": "never-empty",
+    "kind": "manual",
+    "page": 8,
+    "source": "Your LG manual, pp. 8, 15 and 288",
+    "text": "Never run the microwave (Micro button) with nothing inside. It damages the oven. Keep a glass of water inside when you are not using it, in case it is started by accident. Take the glass out before you cook."
+  },
+  {
+    "id": "empty-programs",
+    "kind": "manual",
+    "page": 276,
+    "source": "Your LG manual, pp. 63, 266-278",
+    "text": "Some ready-made programs are meant to start empty, because they heat up first. This is safe: they use the heater, and they beep when it is time to put the food in. They are all the cake and biscuit codes (bA1 to bA15), CH14, HH2, HH15, HH21, HH26, HH30, IC8, IC14, br11, Co7, CU2, CF4, CF5, CF7, CF13 and UC6. Only the glass tray stays inside. The glass of water comes out."
+  },
+  {
+    "id": "tawa-first-programs",
+    "kind": "manual",
+    "page": 53,
+    "source": "Your LG manual, recipe pages",
+    "text": "In some ready-made programs the empty tawa goes in first and heats up, and the food goes on it after the first beep: CH1, CH3, IC24, HH3, HH8, CF20, nearly all roti and paratha codes (br1 to br25, except br11), and dF3, dF4, dF5, dF6, dF7, dF10, dF14, dF15, dF16, dF21, dF25."
+  },
+  {
+    "id": "early-food",
+    "kind": "guess",
+    "page": null,
+    "source": "Our advice",
+    "text": "The food went in before the first beep, in a code that heats up first. It is not spoiled. Paneer, vegetables or roti: let the program go on. At the first beep, turn the pieces, add a little oil and press START. Look often, because they may be ready early. They are fine to eat, only less brown and less smoky. Cake or biscuits: leave the tin in. At the first beep, press START. The top may brown early, so test the middle with a stick before the end."
+  },
+  {
+    "id": "popcorn",
+    "kind": "manual",
+    "page": 282,
+    "source": "Your LG manual, pp. 10, 282 and 283",
+    "text": "Popcorn: use only a microwave popcorn bag, never an ordinary brown paper bag. Put it on the glass tray the way the pack says. Set 3 to 4 minutes (press START 6 to 8 times). Stay beside it and stop when the popping slows down. Its corners must not touch the walls as it turns. Do not pop leftover kernels again: they can catch fire."
+  },
+  {
+    "id": "papad",
+    "kind": "manual",
+    "page": 282,
+    "source": "Your LG manual, p. 282",
+    "text": "Papad: put one in the centre of the glass tray, use full power (Micro, 900 W) for a short time, then let it stand for 30 to 45 seconds to turn crisp. The time depends on the papad. For a crisper one, sprinkle on a little water or oil. Several papads can be stacked."
+  },
+  {
+    "id": "never-do",
+    "kind": "manual",
+    "page": 10,
+    "source": "Your LG manual, pp. 4-10",
+    "text": "Never deep fry in the microwave: hot oil can boil over. Never heat anything in a closed container or bottle: it can burst. Pierce the skin of potatoes, apples and tomatoes first. Do not dry clothes or newspapers in it. Do not run it if the door is bent or does not close properly. Do not put things on top of it or cover its air vents."
+  },
+  {
+    "id": "safe-dishes",
+    "kind": "manual",
+    "page": 285,
+    "source": "Your LG manual, pp. 5, 285 and 286",
+    "text": "Dishes for the Micro button: heatproof glass, plain ceramic without a gold or silver rim, and plastic marked microwave-safe (for short reheating only). Not allowed with Micro: steel, aluminium, foil trays, metal racks, dishes with a metal rim or painted decoration, thin drinking glasses, ordinary plastic bags, recycled paper."
+  },
+  {
+    "id": "clay-pots",
+    "kind": "manual",
+    "page": 286,
+    "source": "Your LG manual, pp. 15, 285 and 286",
+    "text": "Clay pots (manchatti), pottery and stoneware: LG's manual says two different things. Page 15 says not to use stoneware. Pages 285 and 286 say that many pottery, stoneware and ceramic dishes without a metal rim are fine, but to test them first if you are not sure. Our advice: glass is the safer choice. Use a clay pot only if it is marked microwave-safe, or stays cool in the test."
+  },
+  {
+    "id": "test-dish",
+    "kind": "manual",
+    "page": 286,
+    "source": "Your LG manual, p. 286",
+    "text": "To test a dish: put it in the oven beside a glass of water and heat on full power for 1 minute. If the water is warm and the dish stays cool, the dish is safe. If the dish gets hot and the water does not, do not use it."
+  },
+  {
+    "id": "dishes-by-mode",
+    "kind": "lg",
+    "page": null,
+    "source": "LG India support page on utensils",
+    "url": "https://www.lg.com/in/support/product-support/troubleshoot/help-library/cs-CT20150042-20150326574627/",
+    "text": "Which dish for which kind of cooking. Micro: glass, silicone and microwave-safe plastic; no metal. Grill: metal, steel and aluminium are fine; no plastic, silicone, paper or wood. Hot air (convection): glass, silicone and metal are fine; no plastic, paper or wood."
+  },
+  {
+    "id": "cooking-tips",
+    "kind": "manual",
+    "page": 287,
+    "source": "Your LG manual, p. 287",
+    "text": "For even cooking in Micro: cover the dish with a lid or plate. Stir from the outside to the middle. Put thick pieces at the edge. Turn food over. Sprinkle a little water on dry food. Let food stand for 3 to 10 minutes afterwards: it goes on cooking. More food needs more time, and cold food needs longer."
+  },
+  {
+    "id": "vegetable-times",
+    "kind": "maker",
+    "page": null,
+    "source": "Samsung manual for a 900 W microwave",
+    "url": "https://www.manualsdir.com/manuals/148543/samsung-microwave-oven.html?page=13",
+    "text": "Cooking plain vegetables by hand. Samsung prints these times for a microwave of the same strength (900 W), at full power. Cut the vegetables into even pieces. Put them in a heatproof glass bowl with 2 to 3 tablespoons of water for every 250 g, cover, stir once halfway, and let them stand for 3 minutes. Add salt afterwards. For 250 g: brinjal 3½ to 4 minutes, potatoes in pieces 4 to 5, carrots, broccoli or capsicum 4½ to 5, cauliflower or onions 5 to 5½, cabbage 5½ to 6 minutes. For 500 g of potatoes, 7 to 8 minutes. Mushrooms, 250 g, without water: 2½ to 3 minutes. Frozen peas or mixed vegetables, 300 g, with 1 tablespoon of water: 7 to 8 minutes at 600 W."
+  },
+  {
+    "id": "rice-times",
+    "kind": "maker",
+    "page": null,
+    "source": "Samsung manual for a 900 W microwave",
+    "url": "https://www.manualsdir.com/manuals/137076/samsung-de68-02258e.html?page=32",
+    "text": "Cooking plain rice by hand. LG has no code for plain rice. Samsung prints these times for a microwave of the same strength (900 W), at full power. White parboiled rice, 250 g with 500 ml of cold water: 15½ to 16½ minutes, so about 16 minutes; 375 g with 750 ml: 18 to 19 minutes. Brown parboiled rice, 250 g with 500 ml: 20½ to 21½ minutes, so about 21 minutes. Use a large glass bowl with a lid, because rice doubles in size. Then stir, and let it stand covered for 5 minutes. There may be a little water left. We have no tested time for Kerala matta rice."
+  },
+  {
+    "id": "cleaning",
+    "kind": "manual",
+    "page": 11,
+    "source": "Your LG manual, pp. 6 and 10-12",
+    "text": "Cleaning, about once a week: unplug it and let it cool. Wipe the inside, the door and the rubber around it with a damp cloth. Use a soapy cloth for grease, then a clean damp cloth, then dry. Wash the glass tray and ring in soapy water, or in the dishwasher. Do not use steel wool, rough powder or a steam cleaner. Do not put a hot tray or rack in water. Do not let water get into the air vents. Leave the grey sheet (mica) on the inside wall alone."
+  },
+  {
+    "id": "placing",
+    "kind": "manual",
+    "page": 17,
+    "source": "Your LG manual, pp. 5, 9 and 17",
+    "text": "Where to keep it: on a flat, strong surface, at least 85 cm high. Leave 20 cm free above it, behind it and on both sides, and 8 cm in front. Not in a closed cupboard, and not above a gas stove. Use its own wall socket with an earth pin."
+  },
+  {
+    "id": "not-starting",
+    "kind": "manual",
+    "page": 288,
+    "source": "Your LG manual, pp. 17, 20, 288 and 289",
+    "text": "If it does not start: check that the plug is in and the wall switch is on, that the door is fully closed, and that a time or code is chosen. If the screen shows L, hold STOP/CLEAR for 3 seconds. Unplug it, wait a little and plug it in again. Check the fuse or trip switch at home. If it still does nothing, call LG. Never open the cover yourself."
+  },
+  {
+    "id": "sparks",
+    "kind": "manual",
+    "page": 289,
+    "source": "Your LG manual, pp. 286 and 289",
+    "text": "Sparks inside mean metal in Micro mode, or an empty oven. Press STOP/CLEAR at once. Take out any metal: rack, tawa, foil, steel bowl, gold or silver rim. If it sparks with only a glass bowl of food inside, stop using it and call LG."
+  },
+  {
+    "id": "food-uneven",
+    "kind": "manual",
+    "page": 289,
+    "source": "Your LG manual, p. 289",
+    "text": "If food is cooked unevenly or not enough: thaw it fully first, stir or turn it halfway, use the glass tray and the right power, and give it more time. If it is overcooked, use less time or less power."
+  },
+  {
+    "id": "lights-water",
+    "kind": "manual",
+    "page": 11,
+    "source": "Your LG manual, pp. 11 and 288",
+    "text": "Steam or water drops on the door are normal. Wipe them with a soft cloth. If the light inside does not come on, the bulb may have gone: LG's service has to change it."
+  },
+  {
+    "id": "bad-smell",
+    "kind": "maker",
+    "page": null,
+    "source": "Whirlpool and Samsung India on smells in a microwave",
+    "url": "https://producthelp.whirlpool.com/Cooking/Microwaves/Countertop_Microwave/Cleaning/Interior/Removing_Odors_and_Smells_-_Countertop_Microwave",
+    "text": "A bad smell inside the microwave: wipe off old food and fat first. Then heat 1 cup (250 ml) of water with 1 tablespoon of lemon juice or vinegar for 2 to 5 minutes, and dry the inside. Samsung adds: put a wooden stick in the bowl, and leave the door closed for 10 to 30 minutes afterwards."
+  },
+  {
+    "id": "fan-after",
+    "kind": "lg",
+    "page": null,
+    "source": "LG support page: the microwave runs on after cooking",
+    "url": "https://www.lg.com/eg_en/support/product-support/troubleshoot/help-library/cs-CT52008194-20153233471541/",
+    "text": "The fan after cooking: if it is still above 90 °C inside, a fan keeps running for 1 to 6 minutes to cool the oven. STOP/CLEAR does not stop it. LG says this is not a fault. Opening the door helps it cool. If the fan is still running after 10 minutes, call LG."
+  },
+  {
+    "id": "normal-signs",
+    "kind": "maker",
+    "page": null,
+    "source": "GE, an American maker of microwaves: what is normal",
+    "url": "https://products.geappliances.com/appliance/gea-support-search-content?contentId=15900",
+    "text": "Normal for any microwave: humming; clicking or dull thumps, above all at less than full power, because the microwaves switch on and off; a click when you press START; steam around the door; water drops on the door and the walls after cooking; a warm outside after long cooking; a light that flickers when the voltage is low. Water drops usually dry in 10 to 15 minutes. Leaving the door open for 15 minutes helps, or wipe them off with a soft cloth."
+  },
+  {
+    "id": "noise-plate",
+    "kind": "lg",
+    "page": null,
+    "source": "LG on common microwave problems (Samsung says the same)",
+    "url": "https://www.lg.com/eastafrica/b2c/blog-list/common-microwave-issues-and-quick-fixes",
+    "text": "Grinding or rattling, or a glass tray that does not turn: the tray is probably not sitting right on the ring. Lift out the glass tray and the ring under it. Clean both, and the floor below them. Put them back so that the tray lies flat and turns freely. If the noise goes on, or the tray still does not turn, the motor or the fan may be worn: call LG. Popping from wet or oily food is normal."
+  },
+  {
+    "id": "glass-tray",
+    "kind": "manual",
+    "page": 16,
+    "source": "Your LG manual, pp. 15, 16 and 290",
+    "text": "Never use the oven without the glass tray and the ring under it. The warranty does not cover glass. If the tray is cracked or broken, our advice is to wait until you have a new one from LG."
+  },
+  {
+    "id": "door-window",
+    "kind": "manual",
+    "page": 288,
+    "source": "Your LG manual, p. 288",
+    "text": "Standing in front of the microwave: LG says that no microwaves come through the window in the door. The small holes let light through, but no microwaves. Do not use the oven if the door is damaged or does not close properly."
+  },
+  {
+    "id": "medical-devices",
+    "kind": "manual",
+    "page": 17,
+    "source": "Your LG manual, p. 17",
+    "text": "While it runs, the microwave can disturb a radio, a TV, Wi-Fi, Bluetooth and medical devices nearby. LG says to be careful with medical devices near it. Our advice: somebody with a pacemaker or another medical device should ask their doctor before they use the microwave or stand near it."
+  },
+  {
+    "id": "warranty",
+    "kind": "manual",
+    "page": 290,
+    "source": "Your LG manual, pp. 290-291",
+    "text": "Warranty: 1 year on the parts (not on glass or plastic parts), and 9 more years on the top heater only (LG calls it the Charcoal Lighting Heater). In those later years the part is free but the visit and labour are charged. Keep the bill. LG also gives one free installation or demo within 3 months of buying."
+  },
+  {
+    "id": "lg-phone",
+    "kind": "manual",
+    "page": 13,
+    "source": "Your LG manual, p. 13",
+    "text": "LG India's phone numbers printed in the manual: 1800-315-9999 (free) and 08069379999. Have the bill and the model number ready."
+  },
+  {
+    "id": "charcoal-is-heater",
+    "kind": "manual",
+    "page": 290,
+    "source": "Your LG manual, pp. 53-79 and 290",
+    "text": "There is no smoking function on this microwave. 'Charcoal' is LG's name for its electric heater at the top (the Charcoal Lighting Heater) and for the 25 recipes CH1 to CH25. No real charcoal burns inside it, so by itself it makes no smoke."
+  },
+  {
+    "id": "smoke-why",
+    "kind": "guess",
+    "page": null,
+    "source": "Our best explanation, not something LG says",
+    "text": "Why it may have smoked once. Most likely the code was CH1 (paneer with capsicum, onion and tomato). CH1 heats the empty tawa first, so oil and marinade then land on a very hot tawa and can smoke. Or the microwave was new: makers say a new heater can smoke the first few times. Nearly all the other Charcoal codes start with cold food on a cold tawa, so only the top grill comes on and there is no smoke."
+  },
+  {
+    "id": "smoke-grill-causes",
+    "kind": "maker",
+    "page": null,
+    "source": "Samsung India support page on grill smoke",
+    "url": "https://www.samsung.com/in/support/home-appliances/troubleshooting-related-to-grill-in-samsung-microwave-oven/",
+    "text": "Smoke from a microwave's grill. A new heater can smoke the first few times and should stop after 2 or 3 uses. Later, smoke comes from food that touches the heater or sits too close to it. Let the oven cool, clean off the food, and keep food away from the heater."
+  },
+  {
+    "id": "smoke-normal",
+    "kind": "maker",
+    "page": null,
+    "source": "Whirlpool help page on grill smoke",
+    "url": "https://producthelp.whirlpool.com/Cooking/Microwaves/Over-the-Range_Microwave/General_Arcing_and_Sparking/Smoke_Coming_out_of_Oven_Vent_-_Over-the-Range_Microwave",
+    "text": "Whirlpool, about a different kind of microwave, says a little smoke while grilling is normal, just as in an ordinary oven. LG's rule is stricter: if you see smoke, switch off and keep the door closed. Follow LG's rule."
+  },
+  {
+    "id": "new-oven-smell",
+    "kind": "lg",
+    "page": null,
+    "source": "LG USA help page on new-oven smells",
+    "url": "https://www.lg.com/us/support/help-library/new-lg-microwave-burning-smell-or-noise-causes-and-solutions--20155299036938",
+    "text": "A new LG microwave can smell a little when parts heat up for the first time. That is normal. If a strong burning smell stays, or there is smoke, stop, unplug it and contact LG."
+  },
+  {
+    "id": "smoke-taste",
+    "kind": "cooking",
+    "page": null,
+    "source": "PBS NewsHour, a food scientist on grilling",
+    "url": "https://www.pbs.org/newshour/science/the-smoky-science-behind-what-makes-food-grilled-over-an-open-flame-taste-so-good",
+    "text": "Where a smoky taste comes from: mostly from wood smoke, which sticks to the fat and water in food. Fat that drips on something very hot also makes smoke. A clean electric heater makes none."
+  },
+  {
+    "id": "charcoal-never-indoors",
+    "kind": "health",
+    "page": null,
+    "source": "CDC (US health agency) on carbon monoxide",
+    "url": "https://www.cdc.gov/carbon-monoxide/about/",
+    "text": "Never burn charcoal indoors. Burning charcoal gives off carbon monoxide, a poisonous gas that you cannot see or smell, whatever colour the charcoal is. So the charcoal-bowl method is for the open air only, not the kitchen, and never inside the microwave. Some Indian recipe sites say open windows are enough. We follow the stricter rule."
+  },
+  {
+    "id": "charcoal-bowl",
+    "kind": "cooking",
+    "page": null,
+    "source": "MyFoodStory and Sinfully Spicy, chicken tikka recipes",
+    "url": "https://myfoodstory.com/air-fryer-chicken-tikka/",
+    "url2": "https://sinfullyspicy.com/murgh-chickentikka/",
+    "text": "The charcoal-bowl method for a real smoky taste (dhungar). Heat a 5 to 7 cm piece of natural wood charcoal until it glows red. Put it in a small steel bowl in the middle of the food. Pour on up to 1 teaspoon of ghee or oil. Cover tightly at once. One recipe waits 3 minutes. Another says 1 to 2 minutes at most, because the taste soon becomes too strong. Take the charcoal out. Outdoors only."
+  },
+  {
+    "id": "charcoal-after-cooking",
+    "kind": "cooking",
+    "page": null,
+    "source": "The Daily Meal on the dhungar method",
+    "url": "https://www.thedailymeal.com/1273767/dhungar-method-smoky-chicken-rice-vegetables",
+    "text": "The charcoal-bowl method also works after cooking. Cook the food fully first, because the smoke does not cook it. Paneer, chicken, potatoes and rice all suit it. Hold the hot charcoal with tongs."
+  },
+  {
+    "id": "smoked-paprika",
+    "kind": "cooking",
+    "page": null,
+    "source": "RecipeTin Eats, oven-baked tandoori chicken",
+    "url": "https://www.recipetineats.com/oven-baked-tandoori-chicken/",
+    "text": "Smoked paprika can replace Kashmiri chilli powder in a tandoori marinade: 3 teaspoons for 1.2 kg of chicken. That is about three quarters of a teaspoon for 300 g. It tastes smoky, with no charcoal."
+  },
+  {
+    "id": "smoked-paprika-what",
+    "kind": "cooking",
+    "page": null,
+    "source": "Wikipedia, Paprika",
+    "url": "https://en.wikipedia.org/wiki/Paprika",
+    "text": "What smoked paprika is: a red powder made from peppers that are dried over smoke, usually from oak wood. It smells and tastes smoky. There are mild, medium and hot kinds. Ordinary paprika is not smoked. Our advice: look for the word \"smoked\" on the label, and choose a mild one."
+  },
+  {
+    "id": "mustard-oil",
+    "kind": "cooking",
+    "page": null,
+    "source": "Sinfully Spicy, chicken tikka",
+    "url": "https://sinfullyspicy.com/murgh-chickentikka/",
+    "text": "Mustard oil in a tikka marinade gives a slightly smoky taste: half a tablespoon for about 500 g of chicken. That is about 1 teaspoon for 300 g, in place of the ordinary oil."
+  },
+  {
+    "id": "chicken-done",
+    "kind": "health",
+    "page": null,
+    "source": "UK Food Standards Agency, Cooking your food",
+    "url": "https://www.gov.uk/government/publications/cooking-your-food/cooking-your-food",
+    "text": "Is the chicken done? Cut into the thickest part. It must be steaming hot, with no pink meat, and the juices must run clear. With a food thermometer: 75 °C for 30 seconds, or 70 °C for 2 minutes, in the thickest part."
+  },
+  {
+    "id": "chicken-on-bone",
+    "kind": "cooking",
+    "page": null,
+    "source": "RecipeTin Eats and Swasthi's Recipes, tandoori chicken",
+    "url": "https://www.recipetineats.com/oven-baked-tandoori-chicken/",
+    "url2": "https://www.indianhealthyrecipes.com/tandoori-chicken-recipe/",
+    "text": "Chicken legs and thighs on the bone take longer than boneless pieces. Two tandoori recipes cook them to 75 °C and 80 °C in the thickest part. Boneless pieces cook in about half the time."
+  },
+  {
+    "id": "ch1-not-chicken",
+    "kind": "guess",
+    "page": null,
+    "source": "Our safety advice, from LG's own recipes",
+    "text": "Do not cook chicken with CH1. CH1 is timed for paneer, which does not have to be cooked through. Chicken does. Use CH10 or CH15 for pieces, or CH2 for 1 kg."
+  },
+  {
+    "id": "reheat",
+    "kind": "health",
+    "page": null,
+    "source": "UK Food Standards Agency, Cooking your food",
+    "url": "https://www.gov.uk/government/publications/cooking-your-food/cooking-your-food",
+    "text": "Reheating safely: heat until it is steaming hot all the way through. A microwave leaves hot edges and a cold middle, so stir halfway. Reheat food only once."
+  },
+  {
+    "id": "reheat-times",
+    "kind": "lg",
+    "page": null,
+    "source": "LG manual for another convection model, MC8486NL",
+    "url": "https://www.manualsdir.com/manuals/167797/lg-mc8486nl.html?page=33",
+    "text": "How long reheating takes. LG prints these times for another of its microwaves, at full power, covered, stirred once halfway. Cooked rice: 1 cup 1 to 1½ minutes, 4 cups 2½ to 4 minutes. Vegetables: 1 cup 1½ to 2½ minutes, 4 cups 4 to 6 minutes. A dish with gravy, such as curry: 1 cup 1½ to 3 minutes, 4 cups 4½ to 7 minutes. Soup, 230 g: 1½ to 2 minutes. Cooked chicken: 1 breast 1½ to 2 minutes, 1 leg with thigh 2 to 3½ minutes. A bread roll wrapped in kitchen paper: 15 to 30 seconds. At 720 W, which LG advises for reheating, food needs about a quarter longer (our sums): about 1½ minutes for 1 cup of rice and 2½ minutes for 1 cup of curry, sambar, dal or vegetables."
+  },
+  {
+    "id": "drink-times",
+    "kind": "maker",
+    "page": null,
+    "source": "Samsung manual for a 900 W microwave",
+    "url": "https://www.manualsdir.com/manuals/148543/samsung-microwave-oven.html?page=15",
+    "text": "How long drinks and a full plate take. Samsung prints these times for a microwave of the same strength (900 W). Water, tea or coffee at full power, uncovered: 1 cup (150 ml) 1 to 1½ minutes, 2 cups 2 to 2½ minutes, 3 cups 3 to 3½ minutes, 4 cups 3½ to 4 minutes. Leave the cups inside for 1 to 2 minutes, then stir. Soup from the fridge, 250 g: 2½ to 3 minutes. A plate of food from the fridge, covered, at 600 W: 350 g 4½ to 5½ minutes, 450 g 5½ to 6½ minutes. Then let it stand for 3 minutes. At 720 W a 350 g plate needs about 4 minutes (our sum)."
+  },
+  {
+    "id": "chapati",
+    "kind": "cooking",
+    "page": null,
+    "source": "Plattershare",
+    "url": "https://www.plattershare.com/?p=39220",
+    "text": "Reheating chapati or roti: sprinkle on a little water and wrap it in kitchen paper. The steam keeps it soft. Without this it can turn hard."
+  },
+  {
+    "id": "leftovers",
+    "kind": "health",
+    "page": null,
+    "source": "UK Food Standards Agency, chilling and defrosting",
+    "url": "https://www.gov.uk/government/publications/how-to-chill-freeze-and-defrost-food-safely/how-to-chill-freeze-and-defrost-food-safely",
+    "text": "Leftovers: cool them and put them in the fridge within 2 hours. Eat them within 2 days (48 hours), or freeze them. Our advice for a curry that stood outside overnight: it is safer not to eat it."
+  },
+  {
+    "id": "rice-leftover",
+    "kind": "health",
+    "page": null,
+    "source": "UK Food Standards Agency",
+    "url": "https://www.gov.uk/government/publications/home-food-fact-checker/home-food-fact-checker",
+    "text": "Leftover rice needs more care than other food. The longer it stands at room temperature, the more likely it is to make you ill. Cool it quickly, best within 1 hour, and put it in the fridge. Do not leave it in the cooker to cool. Eat it within 24 hours. Heat it until it is steaming hot all the way through, and never reheat it more than once. Our advice for rice or biryani that stood outside overnight: throw it away."
+  },
+  {
+    "id": "defrost-safely",
+    "kind": "health",
+    "page": null,
+    "source": "UK Food Standards Agency, chilling and defrosting",
+    "url": "https://www.gov.uk/government/publications/how-to-chill-freeze-and-defrost-food-safely/how-to-chill-freeze-and-defrost-food-safely",
+    "text": "Thawing frozen food: the fridge overnight is best. If you thaw it in the microwave, cook it straight away. It must be fully thawed before you cook it, or the middle may stay raw. Once thawed in the fridge, use it within 24 hours."
+  },
+  {
+    "id": "cake-first-beep",
+    "kind": "manual",
+    "page": 276,
+    "source": "Your LG manual, pp. 266-278",
+    "text": "Every cake and biscuit program (bA1 to bA15) heats the empty oven first. The first beep means the oven is hot, not that the cake is done. Then the tin goes on the low rack and you press START again. Only then does the cake bake. LG asks for a metal cake tin for these programs, so metal is right here."
+  },
+  {
+    "id": "cake-ready-batter",
+    "kind": "cooking",
+    "page": null,
+    "source": "Bake with Shivesh, baking in a convection microwave",
+    "url": "https://bakewithshivesh.com/?p=3742",
+    "text": "Have the batter ready before the oven is hot: a convection microwave holds its heat for only about 10 minutes after the beep. Never skip the heating. Aluminium cake tins are fine in convection. Cakes take about a quarter less time than in a big oven: check a 40-minute cake after 30 minutes."
+  },
+  {
+    "id": "cake-temperature",
+    "kind": "maker",
+    "page": null,
+    "source": "Haier India on baking cakes in a microwave",
+    "url": "https://www.haier.com/in/blogs/haier-microwave-features-that-help-you-bake-perfect-cakes-every-time.shtml",
+    "text": "Cakes usually bake at 160 to 180 °C in a convection microwave. Heat it first. Stand the tin on the metal rack so that hot air can go round it."
+  },
+  {
+    "id": "cake-lg-times",
+    "kind": "lg",
+    "page": null,
+    "source": "LG manual for another convection model, MC8486NL",
+    "url": "https://www.manualsdir.com/manuals/167797/lg-mc8486nl.html?page=37",
+    "text": "Times LG prints for another of its convection microwaves, after heating it first, on the low rack. Sponge cake, 450 to 500 g of batter in an 8-inch (20 cm) round tin: 180 °C for 25 to 40 minutes, then stand 10 minutes. Fruit cake, 1 to 1.2 kg, in a 20 to 23 cm tin: 160 °C with a little microwave power (200 W) for 40 to 60 minutes. With hot air alone it takes longer: start checking after 45 minutes. Six muffins: 200 °C for 20 to 25 minutes, then stand 5 minutes. Use them as a guide and check early."
+  },
+  {
+    "id": "plum-cake-times",
+    "kind": "cooking",
+    "page": null,
+    "source": "Bake with Shivesh, IFB and Cooking & Me on plum cake",
+    "url": "https://bakewithshivesh.com/eggless-christmas-plum-cake-no-rum",
+    "url2": "https://www.cookingandme.com/kerala-plum-cake-christmas-fruit-cake",
+    "text": "Plum cake (Christmas fruit cake) with hot air. The baking site Bake with Shivesh says 160 °C in a convection microwave, heated first, for 30 to 40 minutes with a 20 cm (8 inch) tin. IFB, an Indian microwave maker, bakes a 550 g plum cake for 45 minutes at 180 °C. A Kerala recipe (Cooking & Me) for a 15 cm (6 inch) tin says start checking after 45 minutes. A dark top is normal. It is done when a stick comes out with only moist crumbs. Let it cool completely before you cut it, or it crumbles. It keeps for 3 days in a closed box, or 2 weeks in the fridge."
+  },
+  {
+    "id": "convection-times",
+    "kind": "lg",
+    "page": null,
+    "source": "LG manual for another convection model, MC8486NL",
+    "url": "https://www.manualsdir.com/manuals/167797/lg-mc8486nl.html?page=37",
+    "text": "Other baking times LG prints for another of its convection microwaves, after heating the oven first, on the low rack. Ready-made frozen pizza, 400 g: take off all the packaging, 220 °C for 18 to 25 minutes, then stand 2 minutes. Fresh pizza, about 1 kg: 200 °C for 25 to 40 minutes. A loaf of white bread, 500 to 750 g of dough: 200 °C for 20 to 50 minutes, until brown, then stand 10 minutes. Use them as a guide and check early."
+  },
+  {
+    "id": "cake-low-rack",
+    "kind": "lg",
+    "page": null,
+    "source": "LG manual for another convection model, MC-924JLA",
+    "url": "https://www.manualsdir.com/manuals/164882/lg-mc-924jla-mc-924ja.html?page=15",
+    "text": "LG says the low rack must be used for hot-air (convection) cooking."
+  },
+  {
+    "id": "cake-metal-ok",
+    "kind": "maker",
+    "page": null,
+    "source": "KitchenAid help page on baking in a microwave",
+    "url": "https://producthelp.kitchenaid.com/Cooking/Microwaves/Countertop_Microwave/Cooking_Performance/Baking_or_Roasting_-_Microwave",
+    "text": "Metal baking tins can be used when a microwave bakes with hot air only. They must not be used when microwaves are on."
+  },
+  {
+    "id": "cake-door",
+    "kind": "cooking",
+    "page": null,
+    "source": "Food Network, why cakes sink",
+    "url": "https://www.foodnetwork.com/recipes/packages/baking-guide/crowd-pleasing-cakes/Why-did-my-cake-sink-in-the-middle",
+    "text": "Do not open the door until about three quarters of the baking time has passed, and never slam it. Look through the window instead. To test, push a thin stick right to the bottom of the middle: it should come out clean or with a few moist crumbs."
+  },
+  {
+    "id": "cake-sinks",
+    "kind": "cooking",
+    "page": null,
+    "source": "Food Network and Handle the Heat, why cakes sink",
+    "url": "https://handletheheat.com/?p=40412",
+    "url2": "https://www.foodnetwork.com/recipes/packages/baking-guide/crowd-pleasing-cakes/Why-did-my-cake-sink-in-the-middle",
+    "text": "Why a cake sinks in the middle: it was taken out too early (the most common reason), the oven was not hot enough, the door was opened too often, there was too much baking powder (use 1 to 1¼ teaspoons for each cup of flour), the tin was too small, or the batter was beaten too long after the flour went in. Old baking powder does it too."
+  },
+  {
+    "id": "cake-done",
+    "kind": "cooking",
+    "page": null,
+    "source": "Handle the Heat, why cakes sink",
+    "url": "https://handletheheat.com/?p=40412",
+    "text": "A cake is done when a stick pushed into the middle comes out with no wet batter. With a food thermometer, the middle should be 96 to 99 °C."
+  }
+]
