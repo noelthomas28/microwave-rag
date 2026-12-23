@@ -117,8 +117,9 @@ def guides(answer, shown=None, names=()):
         head = next((h for h in range(i - 1, since - 1, -1) if english[h].startswith("**")), None)
         lists.append({"at": i, "head": head if head is not None and _heading(english[head], head) else None})
     asks = [item for item in lists if item["head"] is not None and english[item["head"]].rstrip("*").endswith("?")]
-    if len(asks) < len(lists):      # "Still pink?" with its own steps is help, not the recipe
-        lists = [item for item in lists if item not in asks]
+    if len(asks) == len(lists):      # only questions: "How do I heat it?" can be the recipe
+        asks = [item for item in asks if not re.match(r"\*\*How (do|can|should|to)\b", english[item["head"]])]
+    lists = [item for item in lists if item not in asks]      # "Still pink?" with its own steps is help, not the recipe
     if not lists:
         return []
 

@@ -332,8 +332,13 @@ paneer = cook.guides(cook.recipe("smoky-paneer")[0]["english"])[0]["steps"]
 got = [cook.after_a_beep(paneer, number) for number in range(8)]
 check(got == [(None, None), (None, None), (None, None), (4, None), (5, 4), (6, 5), (None, None), (None, None)], f"it beeped while making paneer: {got}")
 written = "**Yes.**\n\n**How do I start it?**\n1. Put it in.\n2. Press **START**.\n3. At the first beep, turn it.\n4. Press **START**.\n5. At the final chime, the screen says End.\n\n**Still raw?**\n1. Press **Grill/Combi.** once.\n2. Press **START**."
-got = [[step["wait"] for step in guide["steps"]] for guide in cook.guides(written + "\n\nDone.")]
-check(len(got) == 2 and got[0] == ["next", "beep", "next", "end", "next"], f"an answer by the AI: waits for {got}")
+found = cook.guides(written + "\n\nDone.")
+got = [[step["wait"] for step in guide["steps"]] for guide in found]
+check(got == [["next", "beep", "next", "end", "next"]], f"an answer by the AI: waits for {got}")
+check(all(words in "\n".join(found[0]["after"]) for words in ("Still raw?", "Grill/Combi.", "Done.")), "the help for raw food is lost after the steps")
+help_only = "**Choose CH10 for ginger. Choose CH15 for barbecue sauce.**\n\n**{}**\n\n1. Press **STOP/CLEAR**.\n2. Press **Grill/Combi.** once.\n3. Set 2 minutes.\n4. Press **START**.\n5. Check again."
+check(not cook.guides(help_only.format("Still not cooked through?")), "help for food that is still raw is shown as if it were the recipe")
+check(len(cook.guides(help_only.format("How do I heat it?"))) == 1, "steps below 'How do I heat it?' don't open")
 check(not cook.guides(facts.answer_text("smoke-fire"), names=["smoke-fire"]), "smoke and fire must never be cut into steps")
 
 # ------------------------------------------------------------
