@@ -90,6 +90,24 @@ with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.St
     check(TEXT["saved_answer"][0] in shown(screen) or TEXT["no_saved_answer"][0] in shown(screen), "no saved answer when OpenAI is down")
     press(screen, "missed_btn")
 
+    # with a made-up AI: what it is told about the recipe, and no button that would start the recipe again
+    told = []
+    real_answer = engine.answer_question
+
+    def made_up(query, history=None, **_):
+        told.append("cooking this right now" in str(history))
+        return {"answer": "In general.", "sources": [], "next": [], "question": query, "language": "en", "opened": ["CH1"] if "beep" in query else []}
+
+    engine.answer_question = made_up
+    screen = opened(cook="smoky-paneer", step="4")
+    ask(screen, "it beeped, what now?")
+    check("Then do step 5 now" in shown(screen), "it beeped: their own next step doesn't come first")
+    check(not any((b.key or "").startswith("cook_") for b in screen.button), "it beeped: a button that starts the recipe again")
+    ask(screen, "CH10 or CH15?")
+    ask(screen, "CH1 or grill?")
+    check(told == [True, False, True], f"told the AI about the recipe: {told}")
+    engine.answer_question = real_answer
+
     now = int(time.time())
     check("Step 3 of 6" in shown(opened(cook="smoky-paneer", step="3", at=str(now - 60 * 60))), "a reload loses the step")
     check("Step 3 of 6" not in shown(opened(cook="smoky-paneer", step="3", at=str(now - 13 * 60 * 60))), "yesterday's recipe opens again")

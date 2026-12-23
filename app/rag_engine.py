@@ -386,6 +386,8 @@ def quick_match(query, history=None):
 def understand(query, history=None, missed=()):
     """What they need. `missed` are the earlier tries at this question that were not what they asked."""
     blank = {"question": query, "kind": "other", "ready": "", "codes": [], "group": "", "weight": "", "next": [], "reply": "", "parts": []}
+    if len(codes.find_codes(query)) > 1:      # "CH10 or CH15?" is about those two, also right after a question about cake
+        history = None
     quick = None if missed else quick_match(query, history)
     if quick:
         return {**blank, **quick}
@@ -833,15 +835,24 @@ Return:
 PHOTO_SIZE = 1600        # points on the longer side: enough to read the small print on a packet
 
 
-def _smaller(photo):
+def _smaller(photo, size=PHOTO_SIZE):
     """The photo upright, not too big, and as a new JPEG: without the place and time that phones store inside."""
     image = ImageOps.exif_transpose(Image.open(photo)).convert("RGB")
-    image.thumbnail((PHOTO_SIZE, PHOTO_SIZE))
+    image.thumbnail((size, size))
     clean = Image.new("RGB", image.size)
     clean.paste(image)
     out = io.BytesIO()
     clean.save(out, "JPEG", quality=85)
     return out.getvalue()
+
+
+def photo_to_show(photo):
+    """A small copy as a "data:" address, to be put into the page itself: Streamlit's servers answer with an error for pictures that the
+    app stores there. None if it can't be opened."""
+    try:
+        return "data:image/jpeg;base64," + base64.b64encode(_smaller(photo, 480)).decode()
+    except OSError:
+        return None
 
 
 def read_photo(photo, words=""):

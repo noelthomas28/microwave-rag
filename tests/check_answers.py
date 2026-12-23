@@ -412,6 +412,12 @@ got, asked = with_models(lambda model, _: {**reading, "ready": "defrost"} if mod
                          lambda: engine.understand("how to heat ice chicken", missed=miss))
 check((got["kind"], got["ready"]) == ("ready", "defrost"), f"'This is not what I asked' can't open another stored answer: {got}")
 
+seen_talk = []
+other = {**reading, "kind": "other", "ready": ""}
+for question in ("CH10 or CH15?", "and CH10?"):
+    with_models(lambda _, request: seen_talk.append("bake a cake" in str(request["messages"][-1])) or other, lambda: engine.understand(question, [{"role": "user", "content": "How do I bake a cake?"}]))  # noqa: B023
+check(seen_talk[0] is False and True in seen_talk, f"the earlier conversation goes to the AI: {seen_talk}")
+
 taken = io.BytesIO()
 picture = Image.new("RGB", (4000, 3000), "white")
 exif = Image.Exif()
@@ -419,6 +425,7 @@ exif[0x8825] = {1: "N", 2: (9.0, 30.0, 0.0)}        # where it was taken
 picture.save(taken, "JPEG", exif=exif)
 small = Image.open(io.BytesIO(engine._smaller(io.BytesIO(taken.getvalue()))))
 check(max(small.size) == engine.PHOTO_SIZE and not small.getexif(), f"a photo keeps {dict(small.getexif())} and is {small.size}")
+check(engine.photo_to_show(io.BytesIO(taken.getvalue())).startswith("data:image/jpeg;base64,") and engine.photo_to_show(io.BytesIO(b"no picture")) is None, "the small copy of a photo is wrong")
 for asks, wanted in (("cooked", r"check that chicken is cooked right through"), ("dish", r"how do I test it"), ("other", r"^What is Pr-H\?$")):
     got, asked = with_models(lambda *_: {"clear": "yes", "sees": "x", "asks": asks, "thing": "chicken", "question": "What is Pr-H?"}, lambda: engine.read_photo(io.BytesIO(taken.getvalue())))
     check(re.search(wanted, got["question"]), f"a photo ({asks}) asks {got}")

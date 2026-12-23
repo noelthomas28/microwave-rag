@@ -142,18 +142,18 @@ def _guide(cooking, language, say):
     return found[cooking["part"]] if cooking["part"] is not None and cooking["part"] < len(found) else None
 
 
-def where_they_are(language, say):
-    """For the AI, in English: what they are cooking and at which step. "" if they aren't cooking."""
+def where_they_are(question, language, say):
+    """For the AI, in English: what they are cooking and at which step. "" if they aren't cooking, or ask about another code."""
     cooking = current()
     guide = cooking and _guide(cooking, language, say)
-    if not guide:
+    if not guide or set(codes.find_codes(question)) - set(codes.find_codes(f"{cooking['name']} {_versions(cooking['name'])[0]['english']}")):
         return ""
     name, step = cooking["name"], min(cooking["step"], len(guide["steps"]))
     what = _title(name, "en")
     amount = f", {cooking['weight']}" if cooking["weight"] else ""
     if not step:
         return f"(They are getting ready to cook this: {what}{amount}. They have not started yet.)"
-    return f"(They are cooking this right now: {what}{amount}. They are at step {step} of {len(guide['steps'])}, which says: {guide['steps'][step - 1]['english']} What they ask next may be about this step or about something quite different.)"
+    return f"(They are cooking this right now: {what}{amount}. They are at step {step} of {len(guide['steps'])}, which says: {guide['steps'][step - 1]['english']} What they ask next may be about something quite different. Bring this recipe into it only if they ask about it.)"
 
 
 def what_now(result, question, language, say):
@@ -182,7 +182,7 @@ def what_now(result, question, language, say):
 
     # what beeps mean in general stays below it. The beeps of this code would only say the same again
     below = f"\n\n---\n\n{result['answer']}" if in_general else ""
-    changed = {**result, "answer": words(language, say) + below}
+    changed = {**result, "answer": words(language, say) + below, "in_the_recipe": True}
     if language != "en":
         changed["english"] = words("en", lambda key: TEXT[key][0]) + (f"\n\n---\n\n{result.get('english') or result['answer']}" if in_general else "")
     return changed

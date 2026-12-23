@@ -18,6 +18,7 @@ from rag_engine import (
     load_or_build_index,
     nearest,
     offline_answer,
+    photo_to_show,
     transcribe_audio,
 )
 from read_aloud import read_aloud_button
@@ -523,9 +524,9 @@ if prompt:
     before = st.session_state.messages[:_last["from"]] if missed else st.session_state.messages      # a question that is read again: only what came before it
     history = [{"role": m["role"], "content": m["english"] if m.get("english") else m["content"]} for m in before]
     asked_at = len(before)
-    if steps.current():
-        history.append({"role": "assistant", "content": steps.where_they_are(language, say)})
-    st.session_state.messages.append({"role": "user", "content": prompt, "photo": photo})
+    if where := steps.where_they_are(query_for_engine, language, say):
+        history.append({"role": "assistant", "content": where})
+    st.session_state.messages.append({"role": "user", "content": prompt, "photo": photo and photo_to_show(BytesIO(photo))})
 
     if len(missed) > 1:      # wrong twice: guessing on doesn't help
         shown = {name for m in missed for name in m["opened"]}
@@ -534,8 +535,8 @@ if prompt:
         st.rerun()
 
     with st.chat_message("user"):
-        if photo:
-            st.image(photo, width=220)
+        if st.session_state.messages[-1]["photo"]:
+            st.image(st.session_state.messages[-1]["photo"], width=220)
         st.markdown(prompt)
 
     with st.chat_message("assistant", avatar=CHAT_AVATARS.get("assistant")):
@@ -573,7 +574,8 @@ if prompt:
         next=list(zip(result["next"], result.get("labels") or result["next"])),
         note="\n\n".join(notes),
         opened=result.get("opened"),
-        cook=steps.recipe_name(result) if succeeded else None,
+        # their own next step already has the way back to it: a button that starts the recipe again would lose their place
+        cook=steps.recipe_name(result) if succeeded and not result.get("in_the_recipe") else None,
         # for "This is not what I asked": their own words, where in the conversation they were said, and the earlier tries
         asked=result.get("asked") or first_words or query_for_engine,
         **{"from": _last["from"] if (missed or detail_level == "detailed") and _last and "from" in _last else asked_at},
